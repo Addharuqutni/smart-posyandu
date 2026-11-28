@@ -99,6 +99,28 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
     }
   }, [percobaan])
 
+  /* Parallax hero: digerakkan lewat CSS scroll-timeline bila didukung
+     (Chrome 115+); fallback di sini supaya tablet/Safari tetap dapat efeknya.
+     Rapi di prefers-reduced-motion: listener tidak dipasang sama sekali. */
+  useEffect(() => {
+    if (gerakTenang() || CSS.supports('animation-timeline: scroll()')) return
+    const el = document.querySelector('[data-parallax]')
+    if (!el) return
+    let frame = 0
+    const geser = () => {
+      frame = 0
+      el.style.transform = `translateY(${Math.min(window.scrollY * 0.28, 140)}px)`
+    }
+    const saatGulir = () => {
+      if (!frame) frame = requestAnimationFrame(geser)
+    }
+    window.addEventListener('scroll', saatGulir, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', saatGulir)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [])
+
   const adaKonten = (jenis) => daftarKonten.some((k) => k.jenis === jenis)
   const pengumuman = daftarKonten.filter((k) => k.jenis === 'pengumuman')
   const layanan = adaKonten('layanan')
@@ -256,8 +278,10 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
 
       <main id="isi-utama">
         {/* 2. Hero: Asimetris, teks di kiri, papan jadwal terdekat di kanan */}
-        <section className="relative overflow-hidden border-b border-garis bg-[image:var(--latar-hero-desa)] text-white">
-          <div className="latar-gerak" aria-hidden="true" />
+        {/* overflow-clip, bukan hidden: `hidden` membuat scroll container
+            sendiri sehingga panel jadwal sticky tidak pernah menempel. */}
+        <section className="relative overflow-x-clip border-b border-garis bg-[image:var(--latar-hero-desa)] text-white">
+          <div className="latar-gerak parallax-latar" data-parallax aria-hidden="true" />
           <div className="relative mx-auto grid max-w-lebar gap-10 px-3 pt-12 pb-14 max-sempit:px-2 max-sempit:pt-8 max-sempit:pb-10 lg:grid-cols-12 lg:items-center lg:gap-12 lg:pt-16 lg:pb-20">
             <div className="lg:col-span-7 masuk masuk-1">
               <div className="inline-flex items-center gap-2 rounded-full border border-emas/50 bg-white/10 px-3.5 py-1 text-2xs font-bold tracking-[0.08em] text-emas-muda uppercase backdrop-blur-md">
@@ -324,8 +348,8 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
               </div>
             </div>
 
-            {/* Papan Jadwal Terdekat */}
-            <div className="lg:col-span-5 masuk masuk-2">
+            {/* Papan Jadwal Terdekat - Pinned saat layar digulir di desktop */}
+            <div className="lg:col-span-5 masuk masuk-2 panel-pinned">
               <article
                 className="relative overflow-hidden rounded-besar border border-white/80 bg-white/72 shadow-naik backdrop-blur-lg"
                 aria-labelledby="judul-jadwal-terdekat"
@@ -428,7 +452,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
           id="pengumuman"
           aria-labelledby="judul-pengumuman"
           aria-busy={memuat}
-          className="scroll-mt-20 border-b border-garis bg-kartu bg-[radial-gradient(circle_at_90%_14%,rgb(232_184_48_/_0.14),transparent_48%)] py-14 max-sempit:py-10"
+          className="scroll-mt-20 border-b border-garis bg-kartu bg-[radial-gradient(circle_at_90%_14%,rgb(240_180_41_/_0.14),transparent_48%)] py-14 max-sempit:py-10"
         >
           <div className="mx-auto max-w-lebar px-2 max-sempit:px-1.5">
             <div className="mb-6 flex items-end justify-between border-b border-garis pb-3">
@@ -521,7 +545,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
           id="jadwal"
           aria-labelledby="judul-jadwal"
           aria-busy={memuat}
-          className="scroll-mt-20 border-b border-hijau-tua bg-hijau-tua bg-[radial-gradient(circle_at_16%_20%,rgb(232_184_48_/_0.18),transparent_46%),radial-gradient(circle_at_86%_82%,rgb(9_107_104_/_0.3),transparent_50%)] py-14 text-white max-sempit:py-10"
+          className="scroll-mt-20 border-b border-hijau-tua bg-hijau-tua bg-[radial-gradient(circle_at_16%_20%,rgb(240_180_41_/_0.18),transparent_46%),radial-gradient(circle_at_86%_82%,rgb(13_148_136_/_0.32),transparent_50%)] py-14 text-white max-sempit:py-10"
         >
           <div className="mx-auto max-w-lebar px-2 max-sempit:px-1.5">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-4">
@@ -666,7 +690,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
         <section
           id="edukasi"
           aria-labelledby="judul-edukasi"
-          className="scroll-mt-20 border-b border-garis bg-kartu bg-[radial-gradient(circle_at_12%_28%,rgb(232_184_48_/_0.12),transparent_48%),radial-gradient(circle_at_88%_76%,rgb(230_246_243_/_0.75),transparent_48%)] py-14 max-sempit:py-10"
+          className="scroll-mt-20 border-b border-garis bg-kartu bg-[radial-gradient(circle_at_12%_28%,rgb(240_180_41_/_0.12),transparent_48%),radial-gradient(circle_at_88%_76%,rgb(230_246_243_/_0.75),transparent_48%)] py-14 max-sempit:py-10"
         >
           <div className="mx-auto max-w-lebar px-2 max-sempit:px-1.5">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-garis pb-3">
@@ -739,7 +763,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
         >
           <div className="mx-auto max-w-lebar px-2 max-sempit:px-1.5">
             <div className="relative overflow-hidden rounded-besar border border-white/15 bg-[image:var(--latar-kepala-publik)] p-6 text-white shadow-naik sm:p-10">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_16%,rgb(232_184_48_/_0.24),transparent_48%)]" aria-hidden="true" />
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_16%,rgb(240_180_41_/_0.24),transparent_48%)]" aria-hidden="true" />
               <div className="relative z-10 grid gap-8 lg:grid-cols-12 lg:items-center">
                 <div className="lg:col-span-7">
                   <h2 id="judul-kontak" className="m-0 text-panggung-kecil font-bold tracking-[-0.03em] text-balance text-white">
@@ -797,7 +821,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
       </main>
 
       {/* 4. Kaki Halaman (Footer) */}
-      <footer className="border-t-2 border-emas/60 bg-white/90 bg-[radial-gradient(circle_at_10%_0%,rgb(232_184_48_/_0.12),transparent_38%)] backdrop-blur-md">
+      <footer className="border-t-2 border-emas/60 bg-white/90 bg-[radial-gradient(circle_at_10%_0%,rgb(240_180_41_/_0.12),transparent_38%)] backdrop-blur-md">
         <div className="mx-auto max-w-lebar px-3 py-10 max-sempit:px-2 max-sempit:py-8">
           {/* Akses Masuk Khusus Petugas / Kader untuk Tampilan Ponsel */}
           <div className="mb-8 flex flex-col items-center gap-2.5 rounded-sedang border border-garis bg-latar/80 p-4 text-center sempit:hidden">
