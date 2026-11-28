@@ -375,6 +375,8 @@ async function hapusDemo() {
     }
 
     if (daftar.length) {
+      // akses_wali menunjuk balita tanpa ON DELETE CASCADE.
+      await hapus('akses_wali', `DELETE FROM akses_wali WHERE balita_id = ANY($1::uuid[])`, [daftar])
       await hapus('tindak_lanjut',
         `DELETE FROM tindak_lanjut WHERE kunjungan_id IN
            (SELECT id FROM kunjungan WHERE balita_id = ANY($1::uuid[]))`, [daftar])
@@ -389,6 +391,10 @@ async function hapusDemo() {
     await hapus('orang_tua', `DELETE FROM orang_tua WHERE id_perangkat = $1`, [PENANDA])
     await hapus('balita', `DELETE FROM balita WHERE id_perangkat = $1`, [PENANDA])
     await hapus('kader', `DELETE FROM kader WHERE id_perangkat = $1`, [PENANDA])
+    // Akun & sesi demo yang ditambahkan manual (lihat .uji/), bukan bagian
+    // seeder: tanpa ini FK sesi_login menahan penghapusan pengguna.
+    await hapus('sesi_login', `DELETE FROM sesi_login WHERE id_perangkat = $1`, [PENANDA])
+    await hapus('pengguna', `DELETE FROM pengguna WHERE id_perangkat = $1 AND nama_pengguna <> 'admin_ketenger'`, [PENANDA])
 
     // konten_publik tidak punya id_perangkat; id demo dibuat deterministik
     // dari benih yang sama (namespace +7), jadi bisa dihitung ulang di sini.
