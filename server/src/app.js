@@ -70,9 +70,15 @@ function buatAplikasi() {
   // memperbesar peluang kehabisan memori.
   aplikasi.use(express.json({ limit: '1mb' }))
 
-  // CORS: daftar asal eksplisit, bukan '*'. Dengan '*' plus token di header,
-  // situs mana pun bisa memicu permintaan atas nama pengguna yang sedang login.
-  const asalDiizinkan = (process.env.ASAL_DIIZINKAN || 'http://127.0.0.1:5173,http://localhost:5173')
+  // CORS: daftar asal eksplisit, bukan '*'. Dengan '*' plus cookie, situs mana
+  // pun bisa memicu permintaan atas nama pengguna yang sedang login.
+  //
+  // Bawaan origin pengembangan HANYA di luar produksi. Dulu produksi tanpa
+  // ASAL_DIIZINKAN tetap mengizinkan http://127.0.0.1:5173 dengan credentials —
+  // terbukti di server live 2026-11-28.
+  const BAWAAN_DEV = 'http://127.0.0.1:5173,http://localhost:5173'
+  const asalDiizinkan = (process.env.ASAL_DIIZINKAN ??
+    (process.env.NODE_ENV === 'production' ? '' : BAWAAN_DEV))
     .split(',')
     .map((a) => a.trim())
     .filter(Boolean)
@@ -252,6 +258,12 @@ function buatAplikasi() {
       console.error('kesalahan_server', salah.stack || salah.message)
       balas.status(status).json({ detail: 'kesalahan_server' })
       return
+    }
+    // Galat parser body (JSON rusak, 413) membawa teks internal Node
+    // ("Unexpected token … at position 1"); itu tidak berguna bagi pengguna
+    // dan membocorkan mesin. Jangan diteruskan apa adanya.
+    if (salah.type === 'entity.parse.failed' || salah.type === 'entity.too.large') {
+      return balas.status(status).json({ detail: 'muatan_tidak_sah' })
     }
     balas.status(status).json({ detail: salah.message || 'kesalahan_server' })
   })

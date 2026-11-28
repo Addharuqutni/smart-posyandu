@@ -46,6 +46,8 @@ legacy/
 # Status alat
 .omp/
 .uizze/
+# Skrip verifikasi pribadi berisi kredensial produksi; jangan pernah ikut repo.
+.uji/
 
 # Log runtime server (dihasilkan saat menjalankan API, bukan sumber)
 *.log
