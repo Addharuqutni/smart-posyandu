@@ -108,7 +108,9 @@ export default function CekAnak({ kePublik }) {
       setData(null)
       setGalat(salah.status === 429
         ? 'Terlalu banyak percobaan. Coba lagi 15 menit.'
-        : 'Nama/NIK dan tanggal lahir belum cocok. Periksa lagi ya.')
+        : salah.status >= 500
+          ? 'Server sedang bermasalah. Coba lagi beberapa saat.'
+          : 'Nama/NIK dan tanggal lahir belum cocok. Periksa lagi ya.')
     } finally {
       setMencari(false)
     }

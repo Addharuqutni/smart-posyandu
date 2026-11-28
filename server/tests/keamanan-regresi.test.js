@@ -106,6 +106,15 @@ test('pembatas gagal mengunci setelah batas dan melepas setelah jendela', () => 
   assert.equal(p.terkunci('uji', '1.2.3.4'), false)
 })
 
+test('pembatas gagal punya hapus(), bukan delete()', () => {
+  const p = buatPembatasGagal({ batas: 2, menit: 15 })
+  p.catat('cari', '1.2.3.4')
+  assert.equal(typeof p.hapus, 'function')
+  assert.equal(typeof p.delete, 'undefined')
+  p.hapus('cari', '1.2.3.4')
+  assert.equal(p.ukuran(), 0)
+})
+
 test('pembatas gagal menolak kunci baru saat penuh dan menyapu yang kedaluwarsa', () => {
   let waktu = 1_000_000
   const p = buatPembatasGagal({

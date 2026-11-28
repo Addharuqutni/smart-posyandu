@@ -145,7 +145,7 @@ router.post('/wali/cari', async (minta, balas) => {
     return balas.status(401).json({ detail: 'nama_atau_nik_tidak_cocok' })
   }
 
-  gagal.delete(kunci('cari', minta.ip))
+  gagal.hapus(kunci('cari', minta.ip))
   const token = buatToken()
   await satu(
     `INSERT INTO akses_wali (id, balita_id, token_hash, kadaluarsa_pada, dibuat_pada)
