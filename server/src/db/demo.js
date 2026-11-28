@@ -505,7 +505,7 @@ async function utama() {
     const idWali = buatId(ac)
     const waktuWali = berikut()
     const namaIbu = `${pilih(ac, BUAT.depanP)} ${pilih(ac, BUAT.akhir)}`
-    const nikIbu = `33${String(Math.floor(angka(ac, 1e12, 9.9e12))).slice(0, 14)}`
+    const nikIbu = `33${String(Math.floor(angka(ac, 1e12, 9.9e12))).padStart(14, '0').slice(0, 14)}`
 
     orangTua.push([
       idWali,
@@ -524,7 +524,7 @@ async function utama() {
       idBalita,
       pos.id,
       nama,
-      enkripsi(`33${String(Math.floor(angka(ac, 1e12, 9.9e12))).slice(0, 14)}`),
+      enkripsi(`33${String(Math.floor(angka(ac, 1e12, 9.9e12))).padStart(14, '0').slice(0, 14)}`),
       jenis,
       lahirTeks,
       namaIbu,
