@@ -24,12 +24,16 @@ describe('kanal publik tidak mengarang data', () => {
     expect(kode).not.toMatch(/Pukul\s+\d/)
   })
 
-  it('hanya header yang menulis nama desa, selebihnya dari data', () => {
-    // Header sengaja statis "Desa Ketenger" atas permintaan pemilik.
-    // Di luar baris itu, nama desa/kecamatan tetap harus dari /posyandu/publik.
-    expect(kode).toContain('Kanal Warga Desa Ketenger')
-    const selainHeader = kode.replace('Kanal Warga Desa Ketenger', '')
-    expect(selainHeader).not.toMatch(/Desa Ketenger/)
+  it('hanya header bersama yang menulis nama desa, selebihnya dari data', () => {
+    // Header sengaja statis "Desa Ketenger" atas permintaan pemilik. Nama itu
+    // tinggal di KepalaPublik (dipakai Beranda & Cek Anak), jadi berkas ini
+    // tidak boleh menyebutnya lagi — kalau muncul di sini, isinya karangan.
+    const kepala = readFileSync(
+      fileURLToPath(new URL('../antarmuka/KepalaPublik.jsx', import.meta.url)),
+      'utf8',
+    )
+    expect(kepala).toContain('Kanal Warga Desa Ketenger')
+    expect(kode).not.toMatch(/Desa Ketenger/)
     expect(kode).not.toMatch(/Kec\.\s*Baturraden/)
   })
 

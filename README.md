@@ -52,11 +52,13 @@ Fitur disesuaikan dengan peran pengguna:
 - **Jadwal Posyandu:** Jadwal terdekat per dusun, hanya yang sudah disetujui petugas kesehatan.
 - **Pengumuman & Layanan:** Pemberitahuan resmi desa dan daftar layanan yang tersedia.
 - **Edukasi & Pencegahan:** Materi gizi dan kesehatan, termasuk artikel tarikan dari KodeNara.
-- **Tampilan Portal Desa:** Header dua tingkat (topbar hijau pine + navbar putih), pita **Sekilas Info** berisi jadwal terdekat dari API, dan tombol "Masuk Petugas" dipindah ke footer saat lebar layar di bawah 760 px. Semua tanggal dan jadwal diambil dari data yang sudah disetujui — tidak ada teks hardcoded.
+- **Tampilan Portal Desa:** Header satu bar hijau pine berisi identitas desa, tautan portal, dan tombol "Masuk Petugas" (di layar <760 px tombol pindah ke footer); pita **Sekilas Info** berisi jadwal terdekat dari API. Semua tanggal dan jadwal diambil dari data yang sudah disetujui — tidak ada teks hardcoded.
+- **Widget Aksesibilitas:** Tombol bulat di tepi kanan (kanan-bawah di ponsel) membuka panel berisi Kontras, Mode Gelap, Perbesar/Standar/Perkecil Font, Stabilo, Garis Panduan, dan Reset. Pilihan tersimpan di perangkat dan diterapkan sebelum halaman digambar, jadi tema tidak berkedip saat dimuat ulang.
 
 ### 5. Cek Perkembangan Anak (wali, tanpa akun)
 - **Riwayat Anak:** Orang tua/wali melihat riwayat pengukuran anaknya dengan mencocokkan nama lengkap + NIK anak **dan tanggal lahir** (dipilih lewat dropdown Hari, Bulan, Tahun) — hanya kunjungan yang sudah divalidasi nakes yang tampil.
 - **Sesi Terbatas:** Sesi baca 30 menit, cookie terpisah dari sesi petugas, dan hanya satu balita per sesi.
+- **Riwayat Visual:** Kartu identitas, empat angka ringkasan (kunjungan, berat, tinggi, status gizi), grafik berat badan, dan tabel riwayat yang berubah jadi kartu bertumpuk di ponsel.
 
 ### 6. Fitur Umum & Keamanan
 - **Log Aktivitas:** Catatan audit masuk, keluar, percobaan gagal, dan perubahan data — hanya untuk admin desa.
@@ -101,11 +103,11 @@ Fitur disesuaikan dengan peran pengguna:
 
 4. **Jalankan Aplikasi**
    ```bash
-   npm run dev
+   npm run dev:server   # terminal 1 — API di http://127.0.0.1:3000
+   npm run dev:klien    # terminal 2 — antarmuka di http://127.0.0.1:5173
    ```
-   Akses di browser:
-   - **Klien:** `http://127.0.0.1:5173`
-   - **API:** `http://127.0.0.1:3000`
+   Buka `http://127.0.0.1:5173` di peramban. Klien meneruskan panggilan `/api`
+   ke server lewat proksi Vite, jadi cukup satu alamat yang dibuka.
 
 ---
 
@@ -119,6 +121,7 @@ npm run cadangan                # Buat file cadangan database
 npm run konten:kodenara         # Tarik artikel tips KodeNara sekarang
 npm run konten:kodenara:bersih  # Buang artikel hasil tarikan
 npm run cek:jenis               # Cek tipe TypeScript bertahap
+npm run pratinjau               # Sajikan hasil bangun produksi (dist) di 4174
 npm run periksa:produksi        # Preflight konfigurasi produksi (hanya membaca)
 ```
 
@@ -133,3 +136,4 @@ Panduan mendalam ada di folder `docs/`:
 - `docs/API.md` — Referensi seluruh endpoint, autentikasi, dan balasan galat.
 - `docs/PANDUAN-TLS.md` — Blok Nginx HTTPS, cookie `Secure`, preflight produksi.
 - `docs/VALIDASI-KLINIS.md` — Lembar keputusan nakes (belum ditandatangani).
+- `docs/PANDUAN-PENGEMBANG.md` §9 — Aturan kanal publik, widget aksesibilitas, dan gerak (reveal, reduced-motion).

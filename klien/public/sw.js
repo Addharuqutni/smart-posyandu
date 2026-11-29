@@ -1,8 +1,8 @@
 // Service worker sederhana: simpan kerangka aplikasi agar bisa dibuka luring.
 // Data tetap di IndexedDB; berkas ini tidak pernah menyentuh /sinkron.
 // ponytail: tanpa Workbox. Bila aset bertambah rumit, pertimbangkan vite-plugin-pwa.
-const CACHE = 'posyandu-v2'
-const KERANGKA = ['/', '/index.html', '/manifest.webmanifest', '/logo-32.png', '/logo-192.png']
+const CACHE = 'posyandu-v3'
+const KERANGKA = ['/', '/index.html', '/manifest.webmanifest', '/logo-32.png', '/logo-96.png']
 
 self.addEventListener('install', (peristiwa) => {
   peristiwa.waitUntil(caches.open(CACHE).then((c) => c.addAll(KERANGKA)))
@@ -23,7 +23,7 @@ self.addEventListener('activate', (peristiwa) => {
 // di-cache, data balita tersimpan di CacheStorage browser. Karena itu seluruh
 // path API ditolak dari cache; yang di-cache hanya kerangka aplikasi & asetnya.
 const API = /^\/(masuk|keluar|saya|akun-saya|sinkron|balita|kunjungan|validasi|posyandu|pengguna|sesi|rekap|ekspor\.csv|kualitas|cadangan|konten-publik|aktivitas|wali|sehat|metrik|waktu)(\/|$|\?)/
-const ASET = /^\/(assets\/|index\.html$|manifest\.webmanifest$|logo-(32|192|512)\.png$)/
+const ASET = /^\/(assets\/|index\.html$|manifest\.webmanifest$|logo-(32|96|192|512)\.png$)/
 
 self.addEventListener('fetch', (peristiwa) => {
   const permintaan = peristiwa.request

@@ -63,11 +63,13 @@ sesi tetap tersimpan selama 7 hari (tablet kader) atau 8 jam (admin).
 1. Buka aplikasi → pilih menu **Cek Perkembangan Anak** (tidak perlu login).
 2. Ketik **nama lengkap anak** atau **NIK anak** (16 digit).
 3. Pilih **tanggal lahir anak** dari tiga kolom: **Hari** (1–31), **Bulan** (Januari–Desember), lalu **Tahun**. Tidak perlu mengetik format tanggal manual. Bila ragu, lihat Buku KIA atau Kartu Keluarga.
-4. Bila cocok, tampil riwayat kunjungan yang **sudah divalidasi nakes**: berat
-   dan tinggi terakhir, perubahan berat sejak kunjungan sebelumnya, status gizi,
-   dan grafik berat badan.
-5. Sesi berlaku **30 menit** lalu berakhir sendiri; tekan **Keluar** bila selesai
-   lebih awal.
+4. Bila cocok, tampil riwayat kunjungan yang **sudah divalidasi nakes**: empat
+   angka ringkasan (jumlah kunjungan, berat, tinggi, status gizi), perubahan
+   berat sejak kunjungan sebelumnya, grafik berat badan, dan tabel riwayat. Di
+   ponsel tabel itu berubah jadi kartu bertumpuk — tidak perlu menggeser ke
+   samping.
+5. Sesi berlaku **30 menit** lalu berakhir sendiri; tekan **Cari anak lain** bila
+   selesai lebih awal.
 
 **Catatan:** hanya pengukuran yang sudah divalidasi nakes yang tampil. Salah
 nama/NIK/tanggal lahir 5 kali → terkunci 15 menit. Wali hanya bisa melihat **anak yang
@@ -101,10 +103,27 @@ supaya kader tahu apa yang perlu diperbaiki. Jadwal yang ditolak tidak pernah
 tampil ke warga.
 
 **Tampilan di peramban.** Kanal publik memakai identitas resmi Desa Ketenger
-(hijau pine dan emas): header dua tingkat, pita **Sekilas Info** yang menampilkan
-jadwal terdekat dari data tervalidasi, serta tombol "Masuk Petugas / Kader" di
-footer saat halaman dibuka di ponsel (lebar di bawah 760 px). Warga tidak perlu
-mencari tombol login di bagian atas halaman.
+(hijau pine dan emas): satu bar kepala berisi identitas desa, pita **Sekilas
+Info** yang menampilkan jadwal terdekat dari data tervalidasi, serta tombol
+"Masuk Petugas / Kader" di footer saat halaman dibuka di ponsel (lebar di bawah
+760 px). Warga tidak perlu mencari tombol login di bagian atas halaman.
+
+**Tombol aksesibilitas.** Di tepi kanan layar (kanan-bawah di ponsel) ada tombol
+bulat merah. Tekan untuk membuka pengaturan:
+
+| Tombol | Kegunaan |
+|--------|----------|
+| **Kontras** | Huruf hitam di latar putih dengan garis tebal. |
+| **Mode Gelap** | Latar gelap, nyaman di ruangan remang. |
+| **Perbesar / Perkecil Font** | Tiga ukuran teks: 87,5 %, 100 %, 125 %. **Font Standar** mengembalikan ke 100 %. |
+| **Stabilo** | Judul dan tautan diberi garis sorot. |
+| **Garis Panduan** | Dua garis bantu mengikuti kursor (hanya di komputer, tidak di ponsel). |
+| **Reset** | Semua pengaturan kembali ke bawaan. |
+
+Pilihan **tersimpan di perangkat itu**, jadi tetap berlaku saat halaman dibuka
+lagi. Tekan tombol × atau Esc untuk menutup panel. Untuk pengguna ponsel,
+pengaturan ini juga berguna saat mengecek riwayat anak di halaman **Cek
+Perkembangan Anak**.
 
 **Masa berlaku pengumuman.** Isi kolom "Masa berlaku" dengan rentang tanggal.
 Kosongkan tanggal akhir bila pengumuman berlaku sampai dicabut.

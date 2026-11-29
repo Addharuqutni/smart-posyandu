@@ -50,9 +50,13 @@
   --color-amber-300: #fcd34d;
   --color-kuning-800: #78350f;
   --color-kuning-100: #fef3c7;
+  --color-merah-900: #4c0519;
   --color-merah-800: #881337;
   --color-merah-700: #be123c;
+  --color-merah-300: #fda4af;
+  --color-merah-200: #fecdd3;
   --color-merah-100: #ffe4e6;
+  --color-merah-50: #fff1f2;
 
   /* ---- Palet aksen metrik terarah (tint = latar, ink = ikon/label) ---- */
   --color-aksen-biru-tint: #ebf5fa;
@@ -129,8 +133,8 @@
   /* Judul halaman publik. Dulu empat nilai clamp() berbeda ditulis langsung
      di JSX untuk peran yang sama, dan layar masuk menambah override ponsel.
      Satu token cair: ukuran mengikuti lebar tanpa perlu breakpoint. */
-  --text-panggung: clamp(1.5rem, 3.6vw + 0.5rem, 3.2rem);
-  --text-panggung--line-height: 1.12;
+  --text-panggung: clamp(1.75rem, 2.1vw + 1.05rem, 2.5rem);
+  --text-panggung--line-height: 1.18;
   --text-panggung-kecil: clamp(1.375rem, 2.4vw, 2rem);
   --text-panggung-kecil--line-height: 1.15;
 
@@ -140,7 +144,9 @@
        2. Serif editorial hanya untuk permukaan publik dan layar masuk.
        3. Mono hanya untuk angka yang diketik dan nama berkas.
      Tidak ada Inter, Roboto, Arial, Open Sans, atau unduhan jaringan. */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Noto Sans', sans-serif;
+  /* Tanpa unduhan font (aplikasi harus utuh luring): tumpukan sistem terdekat
+     dengan Inter/Plus Jakarta Sans. Jangan tambahkan @import Google Fonts. */
+  --font-sans: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Noto Sans', sans-serif;
   --font-editorial: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Noto Serif', serif;
   --font-mono: 'Cascadia Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
   --container-lebar: 1200px;
@@ -178,8 +184,10 @@
   --color-emas: #f0b429;
   --color-emas-muda: #ffd96b;
   --latar-topbar-desa: linear-gradient(135deg, var(--color-hijau-gelap) 0%, var(--color-hijau-desa) 55%, var(--color-hijau-tua) 100%);
-  --latar-kepala-publik: linear-gradient(100deg, var(--color-hijau-desa) 0%, var(--color-hijau-tua) 55%, #0d9488 100%);
-  --latar-hero-desa: radial-gradient(circle at 85% 12%, rgb(240 180 41 / 0.22), transparent 46%), radial-gradient(circle at 12% 88%, rgb(13 148 136 / 0.3), transparent 52%), linear-gradient(160deg, #0a2e2b 0%, #071c1a 100%);
+  --latar-hero-desa:
+    radial-gradient(32rem 22rem at 104% -16%, rgb(242 183 5 / 0.12), transparent 70%),
+    radial-gradient(36rem 26rem at -6% 112%, rgb(30 91 58 / 0.30), transparent 68%),
+    linear-gradient(168deg, #14382a 0%, #0f2a1c 52%, #0a1d14 100%);
 
   --animate-denyut: denyut 1.1s ease-in-out infinite;
   --animate-putar: putar 0.7s linear infinite;
@@ -226,6 +234,36 @@
 @keyframes putar {
   to {
     transform: rotate(1turn);
+  }
+}
+/* Pita berjalan horizontal. Satu salinan konten digeser tepat separuh
+   dari total lebar dua salinan yang identik, lalu diulang — mulus tanpa JS. */
+@keyframes jalan-horizontal {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Muncul saat masuk viewport: hanya opacity + geser 10 px. */
+@keyframes muncul-naik {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Garis grafik digambar dari kiri ke kanan. `pathLength="1"` membuat
+   dasharray 1 = panjang seluruh garis, apa pun skala viewBox-nya. */
+@keyframes gambar-garis {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
@@ -301,23 +339,285 @@ dialog::backdrop {
     font-weight: 600;
   }
 
-  /* Kanal publik mengikuti tipografi formal portal pemerintah desa: sans-serif tegas. */
-  .kanal-publik h1,
-  .kanal-publik .rubrik {
+  /* Kanal publik: judul utama sans tegas; rubrik bagian tetap serif editorial
+     sebagai aksen (lihat .rubrik). Jangan perluas aturan ini ke .rubrik. */
+  .kanal-publik h1 {
     font-family: var(--font-sans);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.03em;
     font-weight: 800;
   }
 
   /* Neutral tints for the public channel only; keeps the portal green family
      consistent without touching the app or login surfaces. */
+  /* Palet kanal publik mengikuti Design System Portal Desa Ketenger v0.1:
+     latar krem hangat, primer hijau pinus, aksen terakota, fokus kuning.
+     Satu-satunya penyimpangan: aksen spesifikasi #B4632B hanya 4,19:1 di atas
+     krem (gagal 4.5:1 yang spesifikasi itu sendiri minta), jadi dipakai
+     #A2541F (5,2:1) dengan rona yang sama. */
   .kanal-publik {
-    --color-latar: #f6faf7;
-    --color-teks: #142b24;
-    --color-teks-redup: #40544b;
-    --color-teks-samar: #5c7067;
-    --color-garis: #d7e5df;
-    --color-garis-kuat: #b7cdc4;
+    --color-latar: #fbf9f4;
+    --color-teks: #1a1d1a;
+    --color-teks-redup: #3f4942;
+    --color-teks-samar: #5a665e;
+    --color-garis: #dde3dc;
+    --color-garis-kuat: #c2ccc4;
+    /* Permukaan kartu & kepala halaman dipisah dari putih harfiah agar mode
+       gelap cukup menimpa variabel ini. */
+    --permukaan: #ffffff;
+    --permukaan-tipis: rgb(255 255 255 / 0.8);
+    /* Utility `bg-kartu`/`text-kartu` mengikuti permukaan tema. */
+    --color-kartu: var(--permukaan);
+
+    /* Skala hijau dipetakan ke primer spesifikasi. */
+    --color-hijau-800: #1e5b3a;
+    --color-hijau-700: #16452c;
+    --color-hijau-300: #7fc49b;
+    --color-hijau-100: #e3efe6;
+    --color-hijau-desa: #1e5b3a;
+    --color-hijau-tua: #16452c;
+    --color-hijau-gelap: #0f2a1c;
+
+    /* Emas = --focus spesifikasi; dipakai untuk CTA dan sorotan. */
+    --color-emas: #f2b705;
+    --color-emas-muda: #ffe873;
+    --teks-aksen: var(--color-hijau-800);
+    --teks-aksen-lembut: var(--color-hijau-700);
+    --warna-aksen: #a2541f;
+    /* Merah widget aksesibilitas: permukaan, bukan teks. Putih di atasnya
+       5.7:1; jangan pakai --color-merah-700 yang dibalik di tema gelap. */
+    --aksi-merah: #c81e2b;
+    color-scheme: light;
+  }
+
+  /* ---------- Tema gelap, kontras tinggi, stabilo ----------
+     Diterapkan lewat atribut di <html> oleh ToolbarAkses; pilihan manual
+     menang atas prefers-color-scheme, sesuai spesifikasi portal desa. */
+  :root[data-tema='gelap'] .kanal-publik {
+    --shadow-cincin: 0 0 0 2px var(--color-kartu), 0 0 0 4px var(--color-emas);
+    --color-latar: #0f1512;
+    --color-teks: #e9eee9;
+    --color-teks-redup: #cbd5ce;
+    --color-teks-samar: #a9b5ad;
+    --color-garis: #2a352e;
+    --color-garis-kuat: #3c4a41;
+    --permukaan: #161e19;
+    --permukaan-tipis: rgb(22 30 25 / 0.85);
+    --color-kartu: var(--permukaan);
+    --color-emas: #f2b705;
+    --color-emas-muda: #ffe873;
+    /* Chip & tint ikut gelap agar teks di atasnya tetap lolos 4.5:1. */
+    --color-hijau-100: #1b2b22;
+    --color-hijau-300: #4f7d63;
+    --color-kuning-100: #3a2c14;
+    --color-kuning-800: #ffd79a;
+    --color-aksen-amber-tint: #2a2418;
+    /* Teks berwarna hijau tua dibalik jadi mint supaya terbaca di latar gelap. */
+    --teks-aksen: #9ad6b0;
+    --teks-aksen-lembut: #7fc49b;
+    --warna-aksen: #e3a278;
+    --aksi-merah: #d92b37;
+    /* Galat: tint rose versi gelap + teks rose terang. */
+    --color-merah-900: #ffd9df;
+    --color-merah-800: #ffc9d2;
+    --color-merah-700: #ff9fb0;
+    --color-merah-300: #6d2733;
+    --color-merah-200: #5a2029;
+    --color-merah-100: #3a1a20;
+    --color-merah-50: #2a1418;
+    /* Tabel hasil & kontrol sekunder memakai skala biru aplikasi; di kanal
+       publik skala itu ikut tema supaya kepala tabel tidak putih menyala. */
+    --color-biru-950: #eaf3ea;
+    --color-biru-800: #cfe8d8;
+    --color-biru-700: #a9d9bd;
+    --color-biru-100: #1e2a24;
+    --color-biru-50: #17211c;
+    --color-aksen-biru-tint: #17232b;
+    --color-aksen-biru-ink: #a8cbe4;
+    --color-aksen-hijau-tint: #16251c;
+    --color-aksen-hijau-ink: #9ad6b0;
+    --color-aksen-teal-tint: #152522;
+    --color-aksen-teal-ink: #8fd2c4;
+    --color-aksen-amber-ink: #f3c685;
+    --color-aksen-slate-tint: #1c2429;
+    --color-aksen-slate-ink: #bccad3;
+    --color-aksen-rose-tint: #2a1a20;
+    --color-aksen-rose-ink: #f2aec0;
+    --shadow-cincin: 0 0 0 2px var(--color-kartu), 0 0 0 4px var(--color-emas);
+    color-scheme: dark;
+  }
+
+  :root[data-kontras='tinggi'] .kanal-publik {
+    --teks-aksen: #000000;
+    --teks-aksen-lembut: #000000;
+    --warna-aksen: #000000;
+    --aksi-merah: #000000;
+    --color-emas: #ffd400;
+    --color-emas-muda: #ffe873;
+    --color-hijau-800: #000000;
+    --color-hijau-700: #000000;
+    --color-hijau-desa: #000000;
+    --color-hijau-tua: #000000;
+    --color-hijau-gelap: #000000;
+    --color-hijau-100: #ffffff;
+    --color-latar: #ffffff;
+    --color-teks: #000000;
+    --color-teks-redup: #000000;
+    --color-teks-samar: #1a1a1a;
+    --color-garis: #000000;
+    --color-garis-kuat: #000000;
+    --color-merah-50: #ffffff;
+    --color-merah-100: #ffffff;
+    --color-merah-200: #ffffff;
+    --color-merah-300: #ffffff;
+    --color-merah-700: #000000;
+    --color-merah-800: #000000;
+    --color-merah-900: #000000;
+    --color-biru-950: #000000;
+    --color-biru-800: #000000;
+    --color-biru-700: #000000;
+    --color-biru-100: #ffffff;
+    --color-biru-50: #ffffff;
+    --color-aksen-biru-tint: #ffffff;
+    --color-aksen-biru-ink: #000000;
+    --color-aksen-hijau-tint: #ffffff;
+    --color-aksen-hijau-ink: #000000;
+    --color-aksen-teal-tint: #ffffff;
+    --color-aksen-teal-ink: #000000;
+    --color-aksen-amber-tint: #ffffff;
+    --color-aksen-amber-ink: #000000;
+    --color-aksen-slate-tint: #ffffff;
+    --color-aksen-slate-ink: #000000;
+    --color-aksen-rose-tint: #ffffff;
+    --color-aksen-rose-ink: #000000;
+    --shadow-cincin: 0 0 0 2px #ffffff, 0 0 0 5px #000000;
+    --permukaan: #ffffff;
+    --permukaan-tipis: #ffffff;
+    --color-kartu: var(--permukaan);
+    color-scheme: light;
+  }
+
+  /* Kontras tinggi: garis 2px, semua bayangan dimatikan, tautan bergaris
+     bawah. Permukaan gelap ikut jadi hitam agar teks putih tetap lolos. */
+  :root[data-kontras='tinggi'] .kanal-publik * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+
+  :root[data-kontras='tinggi'] .kanal-publik a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  :root[data-kontras='tinggi'] .kanal-publik :is(button, input, select, textarea, a, [class*='rounded-']) {
+    border-width: 2px;
+  }
+
+  :root[data-kontras='tinggi'] .kanal-publik :is(section, footer, header) {
+    border-color: currentColor;
+  }
+
+  /* Gradien hiasan dimatikan; kepala & bagian jadwal jadi hitam pekat, isi
+     tetap putih. Tanpa ini topbar tetap hijau teal sehingga "hitam-putih-kuning"
+     tidak utuh. */
+  :root[data-kontras='tinggi'] {
+    --latar-topbar-desa: linear-gradient(#000, #000);
+    --latar-hero-desa: linear-gradient(#000, #000);
+  }
+
+  :root[data-kontras='tinggi'] .kanal-publik :is(section:not([id='jadwal']), footer, aside) {
+    background-image: none;
+    background-color: #ffffff;
+  }
+
+  /* Hanya kepala halaman dan kaki halaman yang dicat hitam. Selektor `header`
+     dan `footer` tanpa batas ikut mengecat <header>/<footer> di dalam kartu
+     (judul modul, baris aksi) sehingga teks hitam di atas hitam. */
+  :root[data-kontras='tinggi'] .kanal-publik :is(section[id='jadwal'], #kepala-lengket) {
+    background-color: #000000;
+  }
+
+  /* Bilah identitas memakai gradien; di kontras tinggi gambarnya dimatikan
+     agar benar-benar hitam. */
+  :root[data-kontras='tinggi'] .kanal-publik #kepala-lengket > div {
+    background-image: none;
+    background-color: #000000;
+  }
+
+  :root[data-kontras='tinggi'] .kanal-publik section[id='jadwal'] {
+    color: #ffffff;
+  }
+
+  /* Stabilo: sorot judul dan tautan dengan latar kuning transparan. */
+  /* Judul memakai text-decoration tebal: warnanya hanya selebar glyph dan ikut
+     patah baris. Latar gradien pada elemen blok menghasilkan pita selebar
+     kontainer. Tautan (inline) tetap memakai latar gradien + garis bawah. */
+  /* Sorotan stabilo digambar DI BAWAH garis dasar, bukan menimpa huruf:
+     pita setinggi 0.55em yang menutupi badan huruf membuat teks (terutama
+     putih di atas hijau tua) turun di bawah 4.5:1. */
+  :root[data-stabilo='aktif'] .kanal-publik :is(h1, h2, h3) {
+    text-decoration-line: underline;
+    text-decoration-color: rgb(255 212 0 / 0.75);
+    text-decoration-thickness: 0.14em;
+    text-underline-offset: 0.16em;
+    text-decoration-skip-ink: none;
+  }
+
+  :root[data-stabilo='aktif'] .kanal-publik a {
+    text-decoration: underline 2px rgb(255 212 0 / 0.85);
+    text-underline-offset: 0.18em;
+  }
+
+  /* Widget aksesibilitas mengambang di tepi kanan. Di ponsel ia duduk di
+     kanan-bawah; tambahkan ruang bawah supaya tombol terakhir halaman tidak
+     tertutup tombol bulatnya. */
+  .kanal-publik {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  @media (width <= 760px) {
+    .kanal-publik main {
+      padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* Aksi widget aksesibilitas yang sedang menyala. Ditulis di CSS, bukan
+     dua kelas Tailwind yang berebut properti `background` yang sama. */
+  .akses-item {
+    background: transparent;
+  }
+
+  .akses-item[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--color-emas) 22%, transparent);
+    color: var(--teks-aksen);
+  }
+
+  @media (hover: hover) {
+    .akses-item:hover:not([aria-pressed='true']) {
+      background: var(--color-latar);
+    }
+  }
+
+  :root[data-kontras='tinggi'] .akses-item[aria-pressed='true'] {
+    background: #ffffff;
+    color: #000000;
+    text-decoration: underline;
+  }
+
+  :root[data-kontras='tinggi'] .akses-item[aria-pressed='true'] > span:not([aria-hidden]) {
+    color: #000000;
+  }
+
+  /* Baris terakhir daftar bergaris: `divide-y` memberi garis bawah juga pada
+     item terakhir, yang tampak sebagai garis nyasar di dalam kartu. */
+  .kanal-publik :is(ul, ol) > li:last-child {
+    border-bottom-width: 0;
+  }
+
+  /* Jangkar section tidak boleh berhenti di balik kepala+toolbar lengket.
+     Tingginya diukur di KepalaPublik (--tinggi-lengket), bukan ditebak rem. */
+  .kanal-publik section[id] {
+    scroll-margin-top: var(--tinggi-lengket, 3rem);
   }
 
   /* Rubrik section publik.
@@ -327,18 +627,45 @@ dialog::backdrop {
      ukuran cair supaya naik di layar lebar tanpa breakpoint tambahan. */
   .rubrik {
     font-family: var(--font-editorial);
-    font-size: clamp(1.5rem, 1.6vw + 0.9rem, 2.125rem);
-    line-height: 1.12;
+    font-size: clamp(1.65rem, 1.5vw + 1rem, 2.35rem);
+    line-height: 1.1;
     letter-spacing: -0.02em;
     font-weight: 600;
-    color: var(--color-hijau-800);
+    color: var(--teks-aksen);
     margin: 0;
     text-wrap: balance;
   }
 
-  /* Rubrik di atas bidang gelap. */
+  /* Rubrik di atas bidang gelap (hijau pekat / hitam kontras tinggi).
+     Jangan pakai --color-kartu: di tema gelap nilainya nyaris hitam. */
   .rubrik-terang {
-    color: var(--color-kartu);
+    color: #fff;
+  }
+
+  /* Lencana pil kanal publik: hijau pekat, titik emas, teks putih kapital.
+     Satu kelas untuk ketiga label (Sekilas Info, Kanal Kesehatan, Layanan). */
+  .lencana-pil {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    background: var(--color-hijau-desa);
+    padding: 0.3rem 0.9rem;
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    color: #fff;
+    white-space: nowrap;
+  }
+
+  .lencana-titik {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--color-emas-muda);
+    flex-shrink: 0;
   }
 
   p {
@@ -589,6 +916,17 @@ dialog::backdrop {
       transform: none !important;
     }
 
+    /* Grafik: langsung di keadaan akhir (garis penuh, titik terlihat). */
+    .garis-grafik {
+      animation: none !important;
+      stroke-dashoffset: 0 !important;
+    }
+
+    .titik-grafik {
+      animation: none !important;
+      opacity: 1 !important;
+    }
+
     /* Entri dilewati sepenuhnya; tanpa ini `both` menahan elemen di bingkai
        awal (opacity 0) sampai durasi 0.01ms habis. */
     .masuk,
@@ -596,8 +934,8 @@ dialog::backdrop {
     .masuk-baris,
     .animate-pudar,
     .animate-panel,
-    .latar-gerak::before,
     .latar-gerak::after,
+    .pita-jalan,
     dialog::backdrop {
       animation: none !important;
       opacity: 1 !important;
@@ -612,6 +950,19 @@ dialog::backdrop {
     background: var(--color-kartu);
     color: var(--color-biru-800);
     border-color: var(--color-garis);
+  }
+
+  /* Halaman publik memakai palet hijau, bukan navy instrumen petugas. */
+  .kanal-publik button.sekunder {
+    color: var(--teks-aksen);
+  }
+
+  @media (hover: hover) {
+    .kanal-publik button.sekunder:hover:not(:disabled) {
+      background: var(--color-hijau-100);
+      border-color: var(--color-garis-kuat);
+      color: var(--teks-aksen);
+    }
   }
 
   @media (hover: hover) {
@@ -1313,12 +1664,50 @@ dialog::backdrop {
     animation-delay: 160ms;
   }
 
+  /* ---------- Muncul saat digulir ----------
+     Scroll-driven CSS murni (Chrome 115+). Tidak ada JS dan tidak ada
+     `opacity: 0` global, jadi peramban tanpa `animation-timeline` sekadar
+     menampilkan elemen apa adanya — konten tidak pernah bisa tersembunyi.
+     Satu reveal per section; anak-anaknya dibiarkan statis supaya tidak
+     mengubah halaman jadi pertunjukan. Hanya untuk section yang seluruhnya
+     masih di bawah lipatan saat halaman dibuka — section yang sudah terlihat
+     akan tampil pudar bila ikut diberi kelas ini. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .muncul {
+        animation: muncul-naik linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 30%;
+      }
+    }
+  }
+
+  /* Garis dan titik grafik berat badan. Titik menyusul garis per indeks. */
+  .garis-grafik {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: gambar-garis 900ms var(--ease-ui) 120ms forwards;
+  }
+
+  .titik-grafik {
+    opacity: 0;
+    animation: pudar 280ms var(--ease-ui) forwards;
+  }
+
   /* ---------- Motion graphics latar hero ----------
      Satu lapisan dekoratif, dua pita cahaya. Keduanya di luar alur dokumen,
      tidak menerima klik, dan hanya menggerakkan transform/opacity. */
+  /* Tekstur titik halus di atas warna solid. Warna titik diatur lewat
+     --warna-titik supaya bisa dipakai di bidang gelap maupun terang. */
+  .latar-titik {
+    background-image: radial-gradient(var(--warna-titik, rgb(255 255 255 / 0.07)) 1px, transparent 1px);
+    background-size: 22px 22px;
+    background-position: 0 0;
+  }
+
   .latar-gerak {
     position: absolute;
-    inset: 0;
+    inset: -6rem -4rem;
     overflow: hidden;
     pointer-events: none;
   }
@@ -1368,11 +1757,22 @@ dialog::backdrop {
   @media (min-width: 64rem) {
     .panel-pinned {
       position: sticky;
-      top: calc(5.5rem + env(safe-area-inset-top));
+      top: calc(var(--tinggi-lengket, 3rem) + env(safe-area-inset-top));
       z-index: 10;
     }
   }
-  .latar-gerak::before,
+  /* Running text horizontal: dua salinan identik digeser -50% agar mulus. */
+  .pita-jalan {
+    display: flex;
+    width: max-content;
+    animation: jalan-horizontal 60s linear infinite;
+    will-change: transform;
+  }
+
+  .pita-jalan:hover,
+  .pita-jalan:focus-within {
+    animation-play-state: paused;
+  }
   .latar-gerak::after {
     content: '';
     position: absolute;
@@ -1381,20 +1781,12 @@ dialog::backdrop {
     will-change: transform;
   }
 
-  .latar-gerak::before {
-    top: -12rem;
-    right: -9rem;
-    width: 32rem;
-    height: 32rem;
-    background: radial-gradient(circle, rgb(240 180 41 / 0.26), transparent 65%);
-  }
-
   .latar-gerak::after {
-    bottom: -14rem;
-    left: -10rem;
-    width: 30rem;
-    height: 30rem;
-    background: radial-gradient(circle, rgb(13 148 136 / 0.24), transparent 66%);
+    bottom: -30%;
+    left: -14%;
+    width: 34rem;
+    height: 34rem;
+    background: radial-gradient(circle, rgb(20 184 166 / 0.22), transparent 72%);
     animation-duration: 18s;
     animation-delay: -6s;
     animation-direction: alternate-reverse;

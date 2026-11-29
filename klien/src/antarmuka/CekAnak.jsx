@@ -4,6 +4,7 @@ import { labelStatus } from '../logika/rentang.js'
 import { usiaRingkas } from '../logika/waktu.js'
 import { BarisPetak, Layar, Petak } from './Bersama.jsx'
 import Ikon from './Ikon.jsx'
+import KepalaPublik from './KepalaPublik.jsx'
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
@@ -36,17 +37,26 @@ function GrafikBerat({ kunjungan }) {
     92 - ((n - min) / (maks - min)) * 84,
   ])
   return (
-    <div className="kartu mb-4">
+    <div className="kartu mb-4 text-[var(--teks-aksen)]">
       <h2 className="mb-1 text-dasar font-bold text-teks">Grafik berat badan</h2>
       <p className="mt-0 mb-3 text-padat text-teks-redup">Dari kunjungan yang sudah diperiksa petugas.</p>
-      <svg viewBox="0 0 300 100" className="w-full" role="img" aria-label={`Grafik berat badan dari ${angka(nilai[0])} kg sampai ${angka(nilai.at(-1))} kg`}>
+      <svg viewBox="0 0 300 100" className="mx-auto h-auto w-full max-w-[640px]" role="img" aria-label={`Grafik berat badan dari ${angka(nilai[0])} kg sampai ${angka(nilai.at(-1))} kg`}>
         <polyline
           points={koordinat.map(([x, y]) => `${x},${y}`).join(' ')}
-          fill="none" stroke="#096b68" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+          pathLength="1"
+          className="garis-grafik"
+          fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
         />
-        {koordinat.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="3.5" fill="#064d4b" />)}
+        {koordinat.map(([x, y], i) => (
+          <circle
+            key={i}
+            cx={x} cy={y} r="3.5" fill="currentColor"
+            className="titik-grafik"
+            style={{ animationDelay: `${300 + i * 70}ms` }}
+          />
+        ))}
       </svg>
-      <div className="flex justify-between text-2xs text-teks-samar">
+      <div className="mx-auto flex max-w-[640px] justify-between text-2xs text-teks-samar">
         <span>{tanggal(titik[0].tanggal_kunjungan)}</span>
         <span>{tanggal(titik.at(-1).tanggal_kunjungan)}</span>
       </div>
@@ -127,54 +137,31 @@ export default function CekAnak({ kePublik }) {
   }
   return (
     <div className="editorial kanal-publik min-h-dvh bg-latar text-teks font-sans antialiased selection:bg-emas/30 selection:text-hijau-tua">
-      {/* Header Resmi Desa Model 2-Tingkat */}
-      <header className="sticky top-0 z-30 shadow-sm [padding-top:env(safe-area-inset-top)]">
-        <div className="border-b border-emas/40 bg-[image:var(--latar-topbar-desa)] text-white">
-          <div className="mx-auto flex min-h-11 max-w-lebar items-center justify-between gap-3 px-3 py-1.5 text-2xs max-sempit:px-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="grid size-7 shrink-0 place-items-center rounded-mikro bg-white/15 p-1 ring-1 ring-white/30">
-                <img
-                  className="size-full object-contain [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.4))]"
-                  src="/logo-192.png"
-                  alt="Logo Smart Posyandu"
-                  width="28"
-                  height="28"
-                  decoding="async"
-                />
-              </div>
-              <div className="min-w-0 leading-tight">
-                <span className="block truncate font-bold tracking-[0.02em] text-white">
-                  Smart Posyandu
-                </span>
-                <span className="block truncate text-3xs font-medium text-emas-muda">
-                  Kanal Warga Desa Ketenger
-                </span>
-              </div>
-            </div>
+      <KepalaPublik
+        aksi={
+          <button
+            type="button"
+            onClick={kePublik}
+            aria-label="Kembali ke Beranda"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-kecil border border-white/25 bg-white/10 px-3 text-padat font-semibold text-white shadow-none transition-colors duration-150 ease-ui hover:border-emas/60 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emas-muda"
+          >
+            <Ikon nama="kembali" ukuran={14} />
+            <span className="hidden whitespace-nowrap mini:inline">Kembali ke Beranda</span>
+          </button>
+        }
+      />
 
-            <button
-              type="button"
-              onClick={kePublik}
-              className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full border border-emas/40 bg-white/10 px-3 py-1 text-2xs font-semibold text-white shadow-none transition-colors hover:border-emas hover:bg-white/20"
-            >
-              <Ikon nama="kembali" ukuran={14} />
-              <span>Kembali ke Beranda</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main id="isi-utama" className="mx-auto max-w-lebar px-3 pt-6 pb-14 max-sempit:px-2 max-sempit:pt-4">
+      <main id="isi-utama" className="mx-auto max-w-lebar px-6 pt-8 pb-14 max-sempit:px-4 max-sempit:pt-6">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b border-garis pb-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-hijau-desa px-3 py-0.5 text-3xs font-bold text-white uppercase tracking-wider">
-              <span className="size-1.5 rounded-full bg-emas" aria-hidden="true" />
-              <span>Layanan Mandiri Warga</span>
-            </div>
-            <h1 className="m-0 mt-2 text-panggung-kecil font-extrabold tracking-[-0.03em] text-teks">
+            <h1
+              id="judul-utama"
+              tabIndex={-1}
+              className="m-0 text-panggung-kecil font-extrabold tracking-[-0.03em] text-teks focus:outline-none"
+            >
               Cek Perkembangan Anak
             </h1>
-            <p className="mt-1 mb-0 text-padat text-teks-redup">
+            <p className="mt-2 mb-0 max-w-[62ch] text-isi leading-relaxed text-teks-redup">
               Riwayat penimbangan rutin, imunisasi, dan status gizi balita dari posyandu dusun.
             </p>
           </div>
@@ -191,7 +178,7 @@ export default function CekAnak({ kePublik }) {
 
         {!data && !memuat && (
           <div className="mx-auto max-w-xl">
-            <form className="rounded-sedang border border-garis bg-white p-6 shadow-sm sm:p-8" onSubmit={cari}>
+            <form className="rounded-sedang border border-garis bg-kartu p-6 shadow-sm sm:p-8" onSubmit={cari}>
               <div className="mb-5 border-b border-garis pb-3">
                 <h2 className="m-0 text-dasar font-bold text-teks">Pencarian Data Balita</h2>
                 <p className="mt-1 mb-0 text-padat text-teks-redup">
@@ -210,7 +197,7 @@ export default function CekAnak({ kePublik }) {
                   autoComplete="off"
                   required
                   maxLength={120}
-                  className="mt-1.5 min-h-[46px] rounded-kecil border border-garis px-3.5 text-isi text-teks focus:border-hijau-desa focus:ring-1 focus:ring-hijau-desa focus:outline-none"
+                  className="mt-1.5 min-h-[46px] rounded-kecil border border-garis px-3.5 text-isi text-teks"
                   placeholder="Contoh: Budi Santoso atau 330201..."
                   value={kunci}
                   onChange={(e) => setKunci(e.target.value)}
@@ -231,7 +218,7 @@ export default function CekAnak({ kePublik }) {
                       required
                       value={hari}
                       onChange={(e) => setHari(e.target.value)}
-                      className="w-full min-h-[46px] rounded-kecil border border-garis bg-white px-2.5 text-isi text-teks font-medium focus:border-hijau-desa focus:ring-1 focus:ring-hijau-desa focus:outline-none"
+                      className="w-full min-h-[46px] rounded-kecil border border-garis bg-kartu px-2.5 text-isi text-teks font-medium"
                     >
                       <option value="">Hari</option>
                       {daftarHari.map((d) => (
@@ -248,7 +235,7 @@ export default function CekAnak({ kePublik }) {
                       required
                       value={bulan}
                       onChange={(e) => setBulan(e.target.value)}
-                      className="w-full min-h-[46px] rounded-kecil border border-garis bg-white px-2.5 text-isi text-teks font-medium focus:border-hijau-desa focus:ring-1 focus:ring-hijau-desa focus:outline-none"
+                      className="w-full min-h-[46px] rounded-kecil border border-garis bg-kartu px-2.5 text-isi text-teks font-medium"
                     >
                       <option value="">Bulan lahir</option>
                       {NAMA_BULAN.map((nama, idx) => (
@@ -265,7 +252,7 @@ export default function CekAnak({ kePublik }) {
                       required
                       value={tahun}
                       onChange={(e) => setTahun(e.target.value)}
-                      className="w-full min-h-[46px] rounded-kecil border border-garis bg-white px-2.5 text-isi text-teks font-medium focus:border-hijau-desa focus:ring-1 focus:ring-hijau-desa focus:outline-none"
+                      className="w-full min-h-[46px] rounded-kecil border border-garis bg-kartu px-2.5 text-isi text-teks font-medium"
                     >
                       <option value="">Tahun lahir</option>
                       {daftarTahun.map((th) => (
@@ -281,7 +268,7 @@ export default function CekAnak({ kePublik }) {
 
               <button
                 type="submit"
-                className="mt-6 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-hijau-desa px-6 text-padat font-bold text-white shadow-kontrol transition-all duration-150 ease-ui hover:bg-hijau-tua active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hijau-desa"
+                className="mt-6 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-sedang bg-hijau-800 px-6 text-dasar font-semibold text-white shadow-kontrol transition-all duration-150 ease-ui hover:bg-hijau-tua active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hijau-800 disabled:cursor-progress disabled:opacity-70"
                 disabled={mencari}
               >
                 <Ikon nama="cari" ukuran={18} />
@@ -293,7 +280,7 @@ export default function CekAnak({ kePublik }) {
 
       {data && (
         <>
-          <div className="kartu mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="kartu masuk mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="m-0 text-dasar font-bold text-teks">{data.balita.nama_lengkap}</h2>
               <p className="mt-1 mb-0 text-padat text-teks-redup">
@@ -309,12 +296,14 @@ export default function CekAnak({ kePublik }) {
             <button type="button" className="sekunder" onClick={keluar}>Cari anak lain</button>
           </div>
 
-          <BarisPetak jumlah={4} label="Statistik perkembangan balita">
-            <Petak ikon="kunjungan" nilai={data.ringkasan.jumlah_kunjungan} label="Kunjungan tercatat" />
-            <Petak ikon="grafik" nilai={angka(data.ringkasan.berat_terakhir_kg)} satuan="kg" label="Berat terakhir" />
-            <Petak ikon="anak" nilai={angka(data.ringkasan.tinggi_terakhir_cm)} satuan="cm" label="Tinggi terakhir" />
-            <Petak ikon="info" warna="slate" nilai={labelStatus(data.ringkasan.status_gizi_terakhir, data.ringkasan.sumber_status_terakhir) ?? 'Belum ada'} label="Keterangan gizi terakhir" />
-          </BarisPetak>
+          <div className="masuk masuk-1">
+            <BarisPetak jumlah={4} label="Statistik perkembangan balita">
+              <Petak ikon="kunjungan" nilai={data.ringkasan.jumlah_kunjungan} label="Kunjungan tercatat" />
+              <Petak ikon="grafik" nilai={angka(data.ringkasan.berat_terakhir_kg)} satuan="kg" label="Berat terakhir" />
+              <Petak ikon="anak" nilai={angka(data.ringkasan.tinggi_terakhir_cm)} satuan="cm" label="Tinggi terakhir" />
+              <Petak ikon="info" warna="slate" nilai={labelStatus(data.ringkasan.status_gizi_terakhir, data.ringkasan.sumber_status_terakhir) ?? 'Belum ada'} label="Keterangan gizi terakhir" />
+            </BarisPetak>
+          </div>
 
           {data.ringkasan.perubahan_berat_kg != null && (
             <p className="mb-4 text-padat text-teks-redup">
@@ -330,7 +319,7 @@ export default function CekAnak({ kePublik }) {
               <p className="m-0 text-isi text-teks-redup">Belum ada kunjungan yang sudah divalidasi petugas.</p>
             ) : (
               <div className="tabel-bungkus">
-                <table className="tabel tabel-lentur text-padat">
+                <table className="tabel tabel-lentur tabel-kartu text-padat">
                   <thead><tr><th>Tanggal</th><th>Usia</th><th>Berat</th><th>Tinggi</th><th>Lingkar kepala</th><th>Status gizi</th></tr></thead>
                   <tbody>
                     {data.kunjungan.map((k, i) => (

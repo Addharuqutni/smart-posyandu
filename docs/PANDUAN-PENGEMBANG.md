@@ -66,7 +66,7 @@ cd klien  && npx vitest run --root . src/logika/terakhir.test.js
 
 **Dari folder `klien`, selalu pakai `--root .`.** Tanpa itu Vitest memindai ke
 atas, menemukan `server/tests/*.js` yang memakai `node:test`, lalu melaporkan
-"No test suite found" untuk 17 berkas. `npm run uji` di root sudah benar karena
+"No test suite found" untuk 27 berkas. `npm run uji` di root sudah benar karena
 memakai `--prefix`.
 
 Empat tes di `server/tests/cadangan-potong.test.js` butuh basis data terpisah
@@ -289,10 +289,31 @@ lalu `location /` yang menyerahkan sisanya ke SPA:
     proxy_set_header X-Forwarded-Proto $scheme;
   }
 
+  # Aset ber-hash boleh di-cache selamanya; nama berkasnya berubah tiap bangun.
+  location /assets/ {
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+
   location / {
     try_files $uri $uri/ /index.html;
+    # index.html jangan di-cache: ia yang menunjuk nama aset hasil bangun baru.
+    add_header Cache-Control "no-cache";
   }
 ```
+
+**Aktifkan gzip.** Tanpa itu bundel 245 kB terkirim mentah; dengan gzip 75 kB.
+Di dalam blok `http { }`:
+
+```nginx
+gzip on;
+gzip_vary on;
+gzip_min_length 1024;
+gzip_types text/css application/javascript application/manifest+json application/json image/svg+xml;
+```
+
+Berkas `.png` tidak perlu masuk `gzip_types`; sudah terkompresi. Bila memakai
+Brotli, pasang modulnya dan ulangi dengan `brotli_types` yang sama.
 
 **Jangan** buka port 3000 ke publik; cukup diakses Nginx secara internal.
 
@@ -343,16 +364,23 @@ server/src/
 klien/src/
   jaringan/api.js    satu tempat untuk panggil server
   logika/            sinkron, rentang, waktu, nama, terakhir, angka, nik,
-                     rute, konten-skema
+                     rute, konten-skema, aksesibilitas (+ akses-awal pra-paint)
   penyimpanan/       db.js (Dexie), balita.js, kunjungan.js, sesi.js
   antarmuka/         layar React: Beranda, Catat, BalitaBaru, Riwayat,
                      Validasi, KelolaBalita, KelolaKonten, KelolaPosyandu,
                      Pengguna, Laporan, LogAktivitas, KanalPublik, CekAnak,
-                     Masuk, Bersama, Bantuan
+                     Masuk, Bersama, Bantuan, KepalaPublik, ToolbarAkses
 ```
 
 **Aturan:** klien & server terpisah; tak ada impor silang. Keduanya hanya sepakat
 pada bentuk JSON.
+
+**Pembagian bundel.** `Aplikasi.jsx` memuat statis hanya kerangka + `Masuk`,
+`KanalPublik`, `CekAnak`. Semua layar petugas, `penyimpanan/db.js` (Dexie), dan
+`logika/sinkron.js` masuk lewat `import()` di dalam `lazy`/callback. Vite
+memecahnya sendiri; tidak perlu `manualChunks`. Hasil terukur: bundel awal
+245 kB (gzip 75 kB) versus 474 kB sebelum pemecahan.
+Opsi yang sudah diukur dan **tidak** dipakai: memecah `Bantuan.jsx` lewat `lazy()` hanya menghemat 0,94 kB gzip (75,42 → 75,21 kB), sedangkan `manualChunks` React hanya membagi 245 kB menjadi 104+142 kB dengan total gzip yang sama. Keduanya menambah `Suspense`/konfigurasi tanpa manfaat yang terasa; lihat catatan keputusan di `AGENTS.md`.
 
 ### Kanal publik dan CekAnak
 
@@ -362,15 +390,60 @@ Token warna dan latar didefinisikan di `@theme` `gaya.css`
 `--latar-topbar-desa`, `--latar-hero-desa`); override netral hijau juga hanya
 berlaku di dalam `.kanal-publik`, supaya layar kader dan login tidak ikut berubah.
 
-- Header kanal publik dua tingkat: topbar hijau pine berisi identitas + tautan
-  portal utama, navbar putih berisi navigasi warga. Pita **Sekilas Info** memakai
+- Header kanal publik satu bar hijau pine berisi identitas, tautan portal utama,
+  dan tombol "Masuk Petugas". Pita **Sekilas Info** memakai
   `jadwalTerdekat[0]` dan `formatJadwal(hariIni)` — jangan menambah nama desa,
   jam, atau tanggal hardcoded. Pengaman ini diuji di `kanal-publik.test.js`.
-- Breakpoint tombol "Masuk Petugas" harus sama di header dan footer:
-  `sempit:inline-flex` (≥760 px) di header, `sempit:hidden` (<760 px) di footer.
-  Kalau beda dengan `sm:` (640 px), tombol hilang di rentang 640–759 px.
-- Tombol navigasi navbar harus punya `bg-transparent` dan `shadow-none` secara
-  eksplisit; gaya global `button` di `gaya.css` memberi latar biru tua dan bayangan.
+- Akses petugas selalu tepat satu tombol "Masuk Petugas": `sempit:inline-flex`
+  di bar header (≥760 px), `sempit:hidden` di footer (<760 px). Breakpoint kedua
+  salinan wajib sama, kalau beda tombolnya bisa hilang di rentang tertentu.
+  Tombol di bar kepala minimal `min-h-11` (44 px) — dulu 32 px, terlalu kecil
+  untuk jari. Tagline jangan dikembalikan ke kapital ber-tracking lebar: pada
+  ukuran teks 125% baris itu melebihi lebar bar. Sekarang tagline dibiarkan
+  membungkus dua baris (bukan `truncate`) supaya nama desa tidak terpotong
+  jadi "Desa Ket…"; bar kepala ikut naik dan `--tinggi-lengket` mengikuti.
+  Nama "Smart Posyandu" juga **tidak** ditebalkan (permintaan pemilik), jadi
+  bobotnya `font-normal`; jangan kembalikan `font-extrabold`/`font-bold`.
+- Kepala kanal publik (`KepalaPublik.jsx`) dipakai **Beranda dan Cek Anak**;
+  jangan menyalin markanya per halaman. Halaman baru yang memakai
+  `.kanal-publik` wajib memakai komponen ini, bukan `<header>` sendiri.
+  Komponen ini mengukur tinggi bar kepala ke `--tinggi-lengket` lewat
+  `ResizeObserver`; jangkar section (`scroll-margin-top`) dan panel jadwal
+  sticky memakai nilai itu. **Jangan** ganti jadi rem tetap — bar ikut
+  membesar saat pengguna memperbesar teks (53 px → 66 px pada 125%; 61 px di desktop).
+- Widget aksesibilitas (`ToolbarAkses.jsx`) **bukan** bagian alur dokumen: satu
+  tombol bulat `aria-expanded` + panel `hidden` di tepi kanan (kanan-bawah di
+  ponsel), mengikuti pola "Accessibility Settings Bar" situs desa. Panel sengaja
+  tetap ada di DOM dan ditutup lewat `hidden`, bukan dibuat/dihapus lewat
+  script, supaya keyboard dan pembaca layar bisa menjangkaunya. Esc menutup
+  panel dan mengembalikan fokus ke tombol pembuka. Latar aksi aktif diatur di
+  `.akses-item` (CSS), bukan dua utility Tailwind yang berebut properti.
+- Aksesibilitas kanal publik ada di `ToolbarAkses.jsx` + `logika/aksesibilitas.js`:
+  kontras, tema gelap, ukuran teks (87,5/100/125%), stabilo, garis panduan.
+  Preferensi disimpan di `localStorage` (`posyandu:akses`) dan diterapkan skrip
+  pra-paint di `index.html` supaya tidak berkedip. Semua warna tema memakai
+  variabel `--color-*` / `--teks-aksen*`; jangan menulis warna mentah di
+  komponen, karena tema gelap dan kontras tinggi hanya menimpa variabel.
+- Gerak: reveal section memakai scroll-driven CSS (`.muncul`, `animation-timeline:
+  view()`), bukan JS, jadi peramban tanpa dukungan hanya menampilkan konten apa
+  adanya. Jangan beri `.muncul` pada section yang sudah terlihat saat paint
+  pertama — elemennya akan tampil pudar. Grafik memakai `.garis-grafik` +
+  `pathLength="1"`. Semuanya dimatikan di `prefers-reduced-motion: reduce`
+  (dijaga `logika/gerak.test.js`).
+- Footer memuat empat tautan bagian. Judul "Navigasi Cepat" sudah dihapus atas
+  permintaan, jadi daftarnya dibungkus `<nav aria-label="Navigasi cepat">` —
+  jangan mengembalikan label visualnya, tapi jangan juga menghapus `<nav>`-nya.
+- Tipografi bagian publik: judul section memakai `.rubrik` (serif editorial).
+  Jangan menambah `.kanal-publik .rubrik` ke aturan font sans — dulu itu menimpa
+  serif dan semua judul bagian jadi sans 800.
+- Latar landing: jangan menumpuk glow emas di atas hijau — hasilnya zaitun
+  kusam. Hero memakai `--latar-hero-desa` (satu sorot emas tipis di sudut +
+  satu teal) ditambah lapisan `.latar-titik`; bagian terang cukup `bg-kartu`
+  polos. Hero wajib `overflow-clip` (bukan `hidden`) supaya panel sticky tetap
+  menempel sekaligus mengurung lapisan glow ber-inset negatif.
+- Kontras bidang gelap: bagian jadwal memakai `bg-hijau-800` (bukan `bg-hijau-tua`
+  yang hanya ~3,3:1 untuk teks putih 70%). Teks sekunder di sana `text-white/75`
+  atau `text-emas-muda` penuh, jangan versi /80 dari emas.
 - `CekAnak.jsx` menggabungkan tiga state (`hari`, `bulan`, `tahun`) menjadi
   `YYYY-MM-DD` sebelum memanggil `cariBalitaWali(kunci, tanggalLahir)`.
   Opsi tahun dibatasi 7 tahun terakhir (balita usia 0–6 tahun).
@@ -400,11 +473,41 @@ Tambahkan berkas uji baru ke daftar tes di `server/package.json`.
 
 6. **Mengira `ps -W`** bekerja di sesi ini — tidak. |
 
-7. **Lupa `bg-transparent` pada tombol navbar** → gaya `button` global menimpa
-   latar menjadi navy pekat dengan teks gelap; kontras hancur di ponsel. |
+7. **Lupa `bg-transparent`/`shadow-none` pada tombol di latar berwarna** → gaya
+   global `button` di `gaya.css` menimpa latar menjadi navy pekat; kontras hancur. |
 
-8. **Breakpoint header beda dengan footer** (`sempit:` vs `sm:`) → tombol
-   "Masuk Petugas" hilang di lebar 640–759 px. Samakan ke `sempit:` (760 px). |
+8. **Memberi breakpoint berbeda pada tombol masuk header dan footer** → tombol
+   "Masuk Petugas" hilang atau muncul dua kali di sebagian lebar layar. Pakai
+   `sempit:` (760 px) di keduanya. |
+
+9. **Memakai satu token warna untuk dua peran** (`--color-hijau-800` sebagai
+   latar section *dan* warna teks) → remap tema gelap membalik keduanya
+   sekaligus; section jadi mint pucat atau teks hilang. Pisahkan jadi token
+   permukaan dan `--teks-aksen*`. |
+
+10. **Menaruh `.muncul` pada section yang sudah terlihat saat paint pertama** →
+    judulnya tampil pudar karena reveal belum selesai. Hanya section yang masih
+    di bawah lipatan boleh memakainya. |
+
+11. **Memberi dua utility Tailwind pada properti yang sama** (`bg-kartu` +
+    `bg-emas/15`) → yang menang ditentukan urutan hasil build, bukan urutan
+    kelas; keadaan aktif tak pernah menyala. Tulis satu aturan CSS berbasis
+    atribut (`[aria-pressed='true']`). |
+
+12. **Menghapus `ToolbarAkses` dari alur dokumen tanpa mengukur ulang bar kepala**
+    → `--tinggi-lengket` masih 6,4rem padahal kepala kini 53 px; jangkar
+    melompat menyisakan celah kosong. Ukur ulang lewat `ResizeObserver`. |
+
+13. **Mengimpor layar petugas secara statis di `Aplikasi.jsx`** → warga yang
+    cuma membuka jadwal ikut mengunduh semua layar + Dexie (474 kB → 245 kB
+    setelah dipisah). Semua layar petugas wajib `lazy(() => import(...))`;
+    dijaga `logika/bundel-awal.test.js`. `KanalPublik`, `CekAnak`, dan `Masuk`
+    tetap statis karena itu pintu depan.
+
+14. **Memakai `logo-192.png` untuk lambang 32–44 px di kepala** → 61 kB untuk
+    gambar yang diperkecil peramban jadi buram. Pakai `logo-96.png` (19,5 kB;
+    cukup untuk 48 px @2x). `logo-192` hanya untuk `apple-touch-icon` dan
+    manifest.
 
 ---
 
@@ -412,12 +515,13 @@ Tambahkan berkas uji baru ke daftar tes di `server/package.json`.
 
 | Hal | Angka |
 |-----|-------|
-| Uji server / klien | 128 / 100 lulus (132 server: 4 dilewati). |
+| Uji server / klien | 163 / 135 lulus (167 server: 4 dilewati). |
 | `/balita` (N+1 wali | 51 kueri 138 ms → 2 kueri 16,6 ms. |
 | `/rekap` sebaran gizi | 5.331 baris → 4 baris diangkut; 309 → 200 ms. |
 | Tarikan sinkron per halaman | 154 ms (admin) / 236 ms (kader); 0 duplikat. |
 | Tarikan dingin penuh | 433.134 baris / 252 detik. |
-| Bundel awal klien | 332 kB (gzip 101,8 kB) + 219 kB dimuat saat grafik dibuka. |
+| Bundel awal klien | 245 kB (gzip 75,4 kB) + 100 kB Dexie (gzip 32,9 kB) saat petugas masuk; Riwayat 221 kB (gzip 75,6 kB) saat grafik dibuka. |
+| Halaman publik di ponsel | 245 kB JS + 93 kB CSS (gzip 94 kB total) + logo 19,5 kB; tanpa Dexie, tanpa Chart.js. |
 | Cadangan | ~39 MB untuk 433.134 baris. |
 
 ---

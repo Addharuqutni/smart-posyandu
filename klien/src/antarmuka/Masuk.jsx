@@ -52,7 +52,7 @@ export default function Masuk({ saatMasuk, kePublik }) {
     <main className="grid min-h-dvh bg-kartu [grid-template-columns:minmax(0,1.05fr)_minmax(400px,0.95fr)] max-sempit:grid-cols-1 max-sempit:[grid-template-rows:auto_1fr]">
       <section className="editorial relative isolate flex flex-col justify-between gap-[clamp(1.5rem,4vh,3rem)] overflow-hidden bg-[image:var(--latar-kepala-masuk)] p-[clamp(2rem,5vw,4.25rem)] text-kartu max-sempit:justify-start max-sempit:gap-4 max-sempit:p-5" aria-label="Tentang aplikasi">
         <div className="relative z-[1] flex items-center gap-3 text-tombol font-bold tracking-[-0.015em] max-sempit:text-isi">
-          <img className="size-12 shrink-0 object-contain [filter:drop-shadow(0_3px_10px_rgb(0_0_0/0.35))] max-sempit:size-10" src="/logo-192.png" alt="" width="44" height="44" />
+          <img className="size-12 shrink-0 object-contain [filter:drop-shadow(0_3px_10px_rgb(0_0_0/0.35))] max-sempit:size-10" src="/logo-96.png" alt="" width="44" height="44" />
           <span>Smart Posyandu</span>
         </div>
 

@@ -7,12 +7,22 @@ import Masuk from './antarmuka/Masuk.jsx'
 import KanalPublik from './antarmuka/KanalPublik.jsx'
 import CekAnak from './antarmuka/CekAnak.jsx'
 
-// Dua layar ini dipecah dari bundel awal karena beratnya dan jarang dibuka
-// lebih dulu: Riwayat membawa Chart.js (±200 KB) dan hanya perlu saat kader
-// membuka satu balita; Laporan hanya dibuka admin desa. Kader yang baru masuk
-// tidak perlu mengunduhnya.
+// Layar petugas dipisah dari bundel awal. Kanal publik adalah pintu depan
+// warga di ponsel: mereka tidak perlu mengunduh layar kader, Dexie, dan
+// Chart.js hanya untuk membaca jadwal. Bundel awal cukup berisi kerangka,
+// Masuk, KanalPublik, dan CekAnak; sisanya menyusul saat benar-benar dibuka.
+// Riwayat membawa Chart.js (±200 KB) dan Laporan hanya dibuka admin desa.
 const Riwayat = lazy(() => import('./antarmuka/Riwayat.jsx'))
 const Laporan = lazy(() => import('./antarmuka/Laporan.jsx'))
+const Beranda = lazy(() => import('./antarmuka/Beranda.jsx'))
+const Catat = lazy(() => import('./antarmuka/Catat.jsx'))
+const BalitaBaru = lazy(() => import('./antarmuka/BalitaBaru.jsx'))
+const Validasi = lazy(() => import('./antarmuka/Validasi.jsx'))
+const Pengguna = lazy(() => import('./antarmuka/Pengguna.jsx'))
+const LogAktivitas = lazy(() => import('./antarmuka/LogAktivitas.jsx'))
+const KelolaBalita = lazy(() => import('./antarmuka/KelolaBalita.jsx'))
+const KelolaPosyandu = lazy(() => import('./antarmuka/KelolaPosyandu.jsx'))
+const KelolaKonten = lazy(() => import('./antarmuka/KelolaKonten.jsx'))
 
 /** Layar sementara saat bundel sebuah layar masih diunduh. */
 function LayarMemuat() {
@@ -28,19 +38,15 @@ function LayarMemuat() {
     </main>
   )
 }
-import Beranda from './antarmuka/Beranda.jsx'
-import Catat from './antarmuka/Catat.jsx'
-import BalitaBaru from './antarmuka/BalitaBaru.jsx'
-import Validasi from './antarmuka/Validasi.jsx'
-import Pengguna from './antarmuka/Pengguna.jsx'
-import LogAktivitas from './antarmuka/LogAktivitas.jsx'
-import KelolaBalita from './antarmuka/KelolaBalita.jsx'
-import KelolaPosyandu from './antarmuka/KelolaPosyandu.jsx'
-import KelolaKonten from './antarmuka/KelolaKonten.jsx'
 import { keluar as cabutSesiApi, saya } from './jaringan/api.js'
 import { bacaPengguna, hapusSesi, idPerangkat, simpanPengguna } from './penyimpanan/sesi.js'
-import { db } from './penyimpanan/db.js'
-import { jalankanSinkron, ambilPenanda } from './logika/sinkron.js'
+// Dexie (±33 KB gzip) dan mesin sinkron hanya dipakai petugas yang sudah
+// masuk. Warga yang cuma membaca jadwal tidak perlu mengunduhnya, jadi
+// keduanya diimpor saat dibutuhkan lewat `muatDb()` / `muatSinkron()`.
+// ponytail: import() di dalam fungsi tetap di-cache modulnya oleh peramban,
+// jadi panggilan berulang tidak menambah permintaan jaringan.
+const muatDb = () => import('./penyimpanan/db.js')
+const muatSinkron = () => import('./logika/sinkron.js')
 import { jalurDari, layarDari } from './logika/rute.js'
 const KUNCI_SIAP = 'sudah_disiapkan'
 
@@ -87,6 +93,7 @@ export default function Aplikasi() {
   const sedangSinkron = useRef(false)
 
   const perbaruiAntrean = useCallback(async (pemilikId) => {
+    const [{ db }, { ambilPenanda }] = await Promise.all([muatDb(), muatSinkron()])
     const semua = await db.antrean_sinkron.toArray()
     const milik = semua.filter((a) => pemilikId == null || a.pemilik_id === pemilikId)
     const menunggu = milik.filter((a) => a.status === 'menunggu').length
@@ -101,6 +108,7 @@ export default function Aplikasi() {
     setSinkron((lama) => ({ ...lama, mengirim: true }))
     let hasil = null
     try {
+      const [{ db }, { jalankanSinkron }] = await Promise.all([muatDb(), muatSinkron()])
       hasil = await jalankanSinkron(sesi.id_perangkat, sesi.pengguna.id)
       if (!hasil.luring) {
         await db.penyiapan.put({ kunci: KUNCI_SIAP, nilai: true })
@@ -123,15 +131,19 @@ export default function Aplikasi() {
     return hasil
   }, [sesi, perbaruiAntrean])
 
+  // Tamu tidak punya IndexedDB yang perlu dibuka; baru petugas yang masuk.
   useEffect(() => {
+    if (!sesi) return
     let hidup = true
-    db.penyiapan.get(KUNCI_SIAP).then((baris) => {
-      if (hidup) setSiap(Boolean(baris?.nilai))
-    })
+    muatDb().then(({ db }) =>
+      db.penyiapan.get(KUNCI_SIAP).then((baris) => {
+        if (hidup) setSiap(Boolean(baris?.nilai))
+      }),
+    )
     return () => {
       hidup = false
     }
-  }, [])
+  }, [sesi])
 
   // Cookie adalah bukti masuk yang sah. Periksa sekali saat dibuka dan setiap
   // kali jaringan kembali: bila server bilang tidak sah (kedaluwarsa, dicabut,
@@ -359,18 +371,16 @@ export default function Aplikasi() {
     )
   } else if (layar.nama === 'riwayat') {
     isi = (
-      <Suspense fallback={<LayarMemuat />}>
-        <Riwayat
-          sesi={sesi}
-          balita={layar.balita}
-          versiData={versiData}
-          kembali={() => pindah({ nama: 'beranda' })}
-          setelahUbah={async () => {
-            await perbaruiAntrean(sesi.pengguna.id)
-            jalankan()
-          }}
-        />
-      </Suspense>
+      <Riwayat
+        sesi={sesi}
+        balita={layar.balita}
+        versiData={versiData}
+        kembali={() => pindah({ nama: 'beranda' })}
+        setelahUbah={async () => {
+          await perbaruiAntrean(sesi.pengguna.id)
+          jalankan()
+        }}
+      />
     )
   } else if (layar.nama === 'baru') {
     isi = (
@@ -392,11 +402,7 @@ export default function Aplikasi() {
   } else if (layar.nama === 'konten') {
     isi = <KelolaKonten sesi={sesi} />
   } else if (layar.nama === 'laporan') {
-    isi = (
-      <Suspense fallback={<LayarMemuat />}>
-        <Laporan sesi={sesi} />
-      </Suspense>
-    )
+    isi = <Laporan sesi={sesi} />
   } else if (layar.nama === 'pengguna') {
     isi = <Pengguna sesi={sesi} />
   } else if (layar.nama === 'log') {
@@ -450,7 +456,7 @@ export default function Aplikasi() {
       <header className="sticky top-0 z-20 border-b border-white/10 bg-[image:var(--latar-kepala)] text-kartu shadow-kontrol [padding-top:env(safe-area-inset-top)]">
         <div className="mx-auto flex min-h-16 max-w-lebar items-center justify-between gap-3 px-2 py-2 max-sempit:min-h-[58px] max-sempit:px-1.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <img className="size-9 shrink-0 object-contain [filter:drop-shadow(0_2px_5px_rgb(0_0_0/0.3))]" src="/logo-192.png" alt="" width="36" height="36" />
+            <img className="size-9 shrink-0 object-contain [filter:drop-shadow(0_2px_5px_rgb(0_0_0/0.3))]" src="/logo-96.png" alt="" width="36" height="36" />
             <span className="grid min-w-0 leading-tight">
               <span className="text-tombol font-bold tracking-[0.01em] whitespace-nowrap max-sempit:text-isi">Smart Posyandu</span>
               {tampilPosyandu && (
@@ -581,7 +587,7 @@ export default function Aplikasi() {
         </div>
       )}
 
-      {isi}
+      <Suspense fallback={<LayarMemuat />}>{isi}</Suspense>
 
       {navigasi.length > 0 && !perluSiap && (
         <nav className="nav-bawah" aria-label="Navigasi utama">

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
+import { skripAksesAwal } from './src/logika/akses-awal.js'
 
 // Konfigurasi dipusat di `.env` root proyek, dipakai bersama server.
 // Tanpa `envDir`, Vite hanya mencari `.env` di dalam folder klien/, sehingga
@@ -32,7 +33,17 @@ const proksi = Object.fromEntries(
 )
 
 export default defineConfig({
-  plugins: [tailwindcss(), react()],
+  plugins: [
+    tailwindcss(),
+    react(),
+    // Preferensi aksesibilitas harus terbaca sebelum paint pertama; skrip
+    // kecil ini disisipkan ke <head> index.html saat dev dan bangun.
+    {
+      name: 'akses-awal',
+      transformIndexHtml: (html) =>
+        html.replace('</head>', `    <script>${skripAksesAwal()}</script>\n  </head>`),
+    },
+  ],
   envDir: akar,
   // Host disamakan dengan API (VITE_API di .env) supaya cookie SameSite=Strict
   // tidak dianggap lintas-situs saat pengembangan di http.
