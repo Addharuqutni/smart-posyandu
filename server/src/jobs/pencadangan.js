@@ -1,6 +1,6 @@
-// Satu putaran pencadangan harian: cadangkan, verifikasi, pangkas.
+// Satu putaran pencadangan: cadangkan, verifikasi, pangkas.
 //
-// Dipakai bersama oleh server (penjadwal 02.00 WIB) dan CLI `npm run
+// Dipakai bersama oleh server (penjadwal akhir bulan) dan CLI `npm run
 // cadangan`, supaya keduanya berperilaku sama dan hanya ada satu
 // implementasi.
 

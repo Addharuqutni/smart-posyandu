@@ -106,7 +106,7 @@ menjalankan seluruh tes server tanpa skip.
 | `TRUST_PROXY` | server | `loopback` (bawaan). Jangan `true`: batas brute-force bisa dilewati dengan memalsukan `X-Forwarded-For`. |
 | `BATAS_WAKTU_KUERI_MS` | server | 10000. Batas satu pernyataan SQL; naikkan bila pemulihan cadangan besar terpotong. |
 | `FOLDER_CADANGAN` | server | Relatif ke **root proyek** → `posyandu/cadangan`. |
-| `CADANGAN_HARIAN` | server | `true`. |
+| `CADANGAN_BULANAN` | server | `true`. Cadangan otomatis hari terakhir bulan pukul 02.00 WIB. |
 | `KODENARA_HARIAN` | server | `true`. Setel `false` bila VPS tidak boleh keluar internet. |
 | `ASAL_DIIZINKAN` | server | Daftar asal CORS (koma). Perlu bila klien & API beda asal. |
 | `METRIK_TOKEN` | server | Opsional. Diisi → `/metrik` wajib header `X-Metrik-Token`; kosong → sesi `admin_desa`. `/metrik` mengembalikan `lingkup: "proses_ini"`: metrik & pembatas laju reset saat restart, tidak sah untuk multi-instance. |
@@ -183,7 +183,7 @@ sama. |
 
 | Bagian | Berkas |
 |--------|--------|
-| Jadwal 02.00 WIB + catch up | `server/src/jobs/jadwal.js`, `pencadangan-harian.js` |
+| Jadwal akhir bulan 02.00 WIB + catch up | `server/src/jobs/jadwal.js`, `pencadangan.js` |
 | Buat berkas terenkripsi | `server/src/jobs/cadangan.js` |
 | Verifikasi (baca ulang & bandingkan jumlah baris | `server/src/jobs/verifikasi.js` (tabel `uji_cadangan`. |
 | Pemulihan (upsert, **tidak pernah menghapus baris. | `server/src/jobs/pemulihan.js` |
@@ -338,9 +338,9 @@ WantedBy=multi-user.target
 
 ### Cadangan di VPS
 
-Cadangan harian sudah berjalan di dalam proses server (02.00 WIB, dengan
-catch-up saat server menyala lagi). Timer terpisah hanya perlu bila kamu ingin
-cadangan yang tidak bergantung pada proses web.
+Cadangan bulanan sudah berjalan di dalam proses server (hari terakhir bulan,
+02.00 WIB, dengan catch-up saat server menyala lagi). Timer terpisah hanya
+perlu bila kamu ingin cadangan yang tidak bergantung pada proses web.
 
 ---
 
@@ -358,7 +358,7 @@ server/src/
   middleware/        autentikasi (cookie)
   routes/            masuk, sinkron, data, laporan, pengguna, sesi, cadangan,
                      posyandu, konten, aktivitas, wali
-  jobs/              cadangan, pencadangan-harian, verifikasi, pemulihan,
+  jobs/              cadangan, pencadangan, verifikasi, pemulihan,
                      jadwal, kodenara
   bin/               CLI: cadangan.js, pulih.js, buat-admin.js, konten-kodenara.js
 klien/src/

@@ -27,7 +27,7 @@ Dua bagian yang berjalan terpisah dan jarang saling bicara:
                             ▼
 ┌──────────────────── SERVER (VPS Jakarta) ─────────────┐
 │  API  →  Logika (status gizi, validasi)  →  PostgreSQL │
-│  Pekerja harian: pencadangan 02.00 WIB + verifikasi    │
+│  Pekerja bulanan: cadangan 02.00 WIB + verifikasi      │
 └───────────────────────────────────────────────────────┘
 ```
 
@@ -51,7 +51,7 @@ server/
     db/             -- pool, migrasi, data demo
     domain/         -- cookie sesi, sandi pemulihan, enkripsi
     middleware/     -- cookie sesi dan peran
-    jobs/           -- pencadangan harian, jadwal 02.00 WIB, verifikasi, retensi
+    jobs/           -- pencadangan bulanan, jadwal akhir bulan 02.00 WIB, verifikasi, retensi
     jobs/kodenara.js -- tarik artikel tips KodeNara 03.00 WIB (lihat 4.4)
   tests/            -- node --test
 klien/
@@ -140,7 +140,7 @@ Penyiapan = masuk + unduh salinan balita aktif Posyandu.
 | `domain/` | Aturan usaha: status gizi, validasi, sinkronisasi, enkripsi | Panggil `db/` |
 | `db/` | Pool PostgreSQL, migrasi, data demo; `repositori.js` mencatat log audit otomatis | SQL |
 | `middleware/` | Baca token dari cookie `posyandu_sesi` (HttpOnly), pasang `minta.pengguna` | Baca `sesi_login` |
-| `jobs/` | Pencadangan 02.00 WIB, verifikasi hasil, retensi, drill pemulihan | `db/`, `domain/rahasia` |
+| `jobs/` | Pencadangan akhir bulan 02.00 WIB, verifikasi hasil, retensi, drill pemulihan | `db/`, `domain/rahasia` |
 
 Log audit ditulis di `domain/repositori.js`, bukan di tiap endpoint. Kalau ditulis di
 endpoint, satu endpoint yang lupa mencatat akan membuat lubang pada audit.

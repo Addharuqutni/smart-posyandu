@@ -179,7 +179,7 @@ Buka layar **Rekap** → bagian **Cadangan**.
 | **Unduh** | Mengunduh berkas cadangan ke perangkat. Simpan di tempat aman kantor desa. |
 | **Pulihkan** | Memulihkan data dari berkas cadangan. Diminta kata sandi akun admin. Bila salah 5 kali, akun terkunci 15 menit. |
 
-- **Cadangan otomatis** berjalan tiap hari pukul 02.00 WIB. Bila cadangan terakhir sudah lewat 24 jam, server otomatis mencadangkan saat hidup.
+- **Cadangan otomatis** berjalan sebulan sekali: hari terakhir setiap bulan pukul 02.00 WIB. Bila cadangan terakhir lebih tua dari jadwal akhir bulan terakhir, server otomatis mencadangkan sekali saat hidup.
 - **Cadangan pengaman**: Sebelum pemulihan berjalan, server otomatis membuat cadangan darurat (berawalan `posyandu-pengaman-`).
 ## 5. Rekap bulanan (admin desa)
 

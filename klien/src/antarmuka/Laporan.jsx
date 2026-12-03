@@ -621,7 +621,7 @@ export default function Laporan({ sesi }) {
           )}
 
           <p className="mb-0 text-padat text-teks-samar">
-            Pencadangan harian berjalan otomatis di server. Berkas dienkripsi; kunci disimpan
+            Pencadangan bulanan (hari terakhir bulan) berjalan otomatis di server. Berkas dienkripsi; kunci disimpan
             terpisah dari berkasnya. Unduh berkas lalu simpan di SSD kantor desa.
           </p>
 

@@ -51,7 +51,7 @@ function muat() {
     folderCadangan: path.resolve(cariAkar(), process.env.FOLDER_CADANGAN || 'cadangan'),
     menitSesiTablet: Number(process.env.MENIT_SESI_TABLET || 10080),
     menitSesiAdmin: Number(process.env.MENIT_SESI_ADMIN || 480),
-    cadanganHarian: process.env.CADANGAN_HARIAN !== 'false',
+    cadanganBulanan: process.env.CADANGAN_BULANAN !== 'false',
     // Tarik artikel tips KodeNara tiap hari. Matikan dengan KODENARA_HARIAN=false
     // bila server tidak boleh menghubungi internet (mis. VPS tertutup).
     kodenaraHarian: process.env.KODENARA_HARIAN !== 'false',

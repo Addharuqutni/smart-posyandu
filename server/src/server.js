@@ -2,8 +2,8 @@
 
 const { buatAplikasi } = require('./app')
 const { muat } = require('./env')
-const { sekali, cadanganTerakhirMs } = require('./jobs/pencadangan-harian')
-const { msKeBerikutnyaWib, perluCatchUp } = require('./jobs/jadwal')
+const { sekali, cadanganTerakhirMs } = require('./jobs/pencadangan')
+const { msKeBerikutnyaWib, msKeAkhirBulanWib, perluCatchUp } = require('./jobs/jadwal')
 const kodenara = require('./jobs/kodenara')
 
 const env = muat()
@@ -15,13 +15,14 @@ aplikasi.listen(env.port, env.host, () => {
   console.log(`API Smart Posyandu menyala di http://${env.host}:${env.port}`)
 })
 
-// Pencadangan harian pukul 02.00 WIB.
+// Pencadangan bulanan pukul 02.00 WIB pada hari terakhir bulan.
 //
-// Bukan `setInterval(24 jam)`: dengan interval, restart server menunda
-// cadangan berikutnya satu putaran penuh dan jam 02.00 WIB tidak dijamin.
+// Bukan `setInterval(30 hari)`: dengan interval, restart server menunda
+// cadangan berikutnya satu putaran penuh dan tanggalnya tidak dijamin.
 // Di sini jadwal dihitung ulang setiap selesai, dan saat proses hidup
-// dilakukan "catch up" bila cadangan terakhir sudah lewat 24 jam.
-if (env.cadanganHarian) {
+// dilakukan "catch up" bila cadangan terakhir lebih tua dari akhir bulan
+// terakhir (paling banyak satu susulan per bulan).
+if (env.cadanganBulanan) {
   let timer = null
 
   async function putaran() {
@@ -43,13 +44,13 @@ if (env.cadanganHarian) {
   }
 
   function jadwalkan() {
-    const jeda = msKeBerikutnyaWib(2)
+    const jeda = msKeAkhirBulanWib(2)
     timer = setTimeout(putaran, jeda)
     timer.unref?.()
   }
 
   if (perluCatchUp(cadanganTerakhirMs())) {
-    console.log('Cadangan terakhir sudah lewat 24 jam; menjalankan sekarang.')
+    console.log('Cadangan terakhir lebih tua dari jadwal akhir bulan; menjalankan sekarang.')
     putaran()
   } else {
     jadwalkan()

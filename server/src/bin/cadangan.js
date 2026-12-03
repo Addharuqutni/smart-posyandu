@@ -5,9 +5,9 @@
 //   npm run cadangan
 //
 // Penjadwal di dalam proses (server.js) menjalankan rutin yang sama, jadi
-// jam 02.00 WIB tetap terpenuhi walau tidak ada cron sama sekali.
+// jadwal akhir bulan 02.00 WIB tetap terpenuhi walau tidak ada cron sama sekali.
 
-const { sekali } = require('../jobs/pencadangan-harian')
+const { sekali } = require('../jobs/pencadangan')
 
 async function utama() {
   const hasil = await sekali()
