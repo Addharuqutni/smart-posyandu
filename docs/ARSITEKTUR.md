@@ -382,13 +382,16 @@ setiap tabel punya `dibuat_pada`, `diperbarui_pada`, `dihapus_pada`, `id_perangk
 
 ## 8. Uji
 
-Lima uji ini wajib ada dan wajib lolos. Rinciannya di `AGENTS.md` Bagian 5.3.
+Delapan uji ini wajib ada dan wajib lolos. Rinciannya di `AGENTS.md` Bagian 5.3.
 
 1. Uji luring
 2. Uji benturan
 3. Uji hapus
 4. Uji rentang nilai
 5. Uji audit
+6. Uji halaman sinkron
+7. Uji proksi
+8. Uji parser konten luar
 
 Uji dijalankan tanpa menjalankan server untuk bagian `domain/` (aturan murni), dan
 dengan basis data ujian untuk bagian `db/`.

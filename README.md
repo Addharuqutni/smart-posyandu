@@ -121,7 +121,7 @@ npm run cadangan                # Buat file cadangan database
 npm run konten:kodenara         # Tarik artikel tips KodeNara sekarang
 npm run konten:kodenara:bersih  # Buang artikel hasil tarikan
 npm run cek:jenis               # Cek tipe TypeScript bertahap
-npm run pratinjau               # Sajikan hasil bangun produksi (dist) di 4174
+npm run pratinjau               # Sajikan hasil bangun produksi (dist) di 4173
 npm run periksa:produksi        # Preflight konfigurasi produksi (hanya membaca)
 ```
 

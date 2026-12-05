@@ -217,7 +217,7 @@ export function Modal({ judul, subjudul, onTutup, children }) {
       closedby="any"
       aria-labelledby={idJudul}
       aria-describedby={subjudul ? idSubjudul : undefined}
-      className="animate-panel m-auto flex max-h-[90dvh] w-[calc(100%_-_2.5rem)] max-w-[680px] flex-col overflow-hidden rounded-besar border border-garis bg-kartu text-teks shadow-timbul backdrop:animate-pudar backdrop:bg-biru-950/55 backdrop:backdrop-blur-[4px] max-dialog:max-h-[94dvh]"
+      className="animate-panel m-auto flex max-h-[90dvh] w-[calc(100%_-_2.5rem)] max-w-[680px] flex-col overflow-hidden rounded-besar border border-garis bg-kartu text-teks shadow-timbul backdrop:animate-pudar backdrop:bg-biru-950/60 max-dialog:max-h-[94dvh]"
       onPointerDown={(e) => {
         // ponytail: Safari belum kenal `closedby`; di sana tutup manual.
         const d = e.currentTarget

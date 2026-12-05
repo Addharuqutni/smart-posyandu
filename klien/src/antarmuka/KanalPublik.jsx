@@ -240,7 +240,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
           <div className="latar-gerak parallax-latar" data-parallax aria-hidden="true" />
           <div className="relative mx-auto grid max-w-lebar gap-10 px-6 pt-12 pb-14 max-sempit:px-4 max-sempit:pt-8 max-sempit:pb-10 lg:grid-cols-12 lg:items-center lg:gap-12 lg:pt-16 lg:pb-20">
             <div className="lg:col-span-7 masuk masuk-1">
-              <span className="hidden max-w-full items-center gap-2 rounded-full border border-emas/45 bg-hijau-gelap/45 px-3.5 py-1.5 text-2xs font-bold tracking-[0.14em] text-emas-muda uppercase backdrop-blur-md min-[360px]:inline-flex">
+              <span className="hidden max-w-full items-center gap-2 rounded-full border border-emas/45 bg-hijau-gelap/85 px-3.5 py-1.5 text-2xs font-bold tracking-[0.14em] text-emas-muda uppercase min-[360px]:inline-flex">
                 <span className="size-1.5 shrink-0 rounded-full bg-emas" aria-hidden="true" />
                 <span className="truncate">Kanal Kesehatan Balita Terpadu</span>
               </span>
@@ -275,7 +275,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
                 <button
                   type="button"
                   onClick={() => keBagian('jadwal')}
-                  className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-sedang border border-white/40 bg-white/10 px-5 text-dasar font-semibold text-white shadow-halus backdrop-blur-sm transition-colors duration-150 ease-ui hover:bg-white/20 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-sedang border border-white/40 bg-white/15 px-5 text-dasar font-semibold text-white shadow-halus transition-colors duration-150 ease-ui hover:bg-white/20 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <Ikon nama="posyandu" ukuran={18} />
                   <span>Lihat Jadwal Posyandu</span>
@@ -307,7 +307,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
             {/* Papan Jadwal Terdekat - Pinned saat layar digulir di desktop */}
             <div className="lg:col-span-5 masuk masuk-2 panel-pinned">
               <article
-                className="relative overflow-hidden rounded-besar border border-white/70 bg-kartu/92 shadow-naik backdrop-blur-xl"
+                className="relative overflow-hidden rounded-besar border border-white/70 bg-kartu shadow-naik"
                 aria-labelledby="judul-jadwal-terdekat"
                 aria-busy={memuat}
               >
@@ -425,7 +425,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
             </div>
 
             {galat ? (
-              <div className="rounded-sedang border border-merah-200/80 bg-merah-50/75 p-5 backdrop-blur-md" role="alert">
+              <div className="rounded-sedang border border-merah-200/80 bg-merah-50 p-5" role="alert">
                 <div className="flex items-start gap-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-merah-100 text-merah-700" aria-hidden="true">
                     <Ikon nama="peringatan" ukuran={18} />
@@ -446,12 +446,12 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
                 </div>
               </div>
             ) : memuat ? (
-              <div className="rounded-sedang border border-dashed border-garis-kuat bg-latar/75 px-5 py-10 text-center backdrop-blur-sm" role="progressbar" aria-label="Memuat pengumuman desa">
+              <div className="rounded-sedang border border-dashed border-garis-kuat bg-latar px-5 py-10 text-center" role="progressbar" aria-label="Memuat pengumuman desa">
                 <div className="mx-auto mb-3 size-7 rounded-full border-2 border-hijau-700 border-t-transparent motion-safe:animate-spin" aria-hidden="true" />
                 <p className="m-0 text-padat font-medium text-teks-samar">Memuat pengumuman desa…</p>
               </div>
             ) : pengumuman.length === 0 ? (
-              <div className="rounded-sedang border border-dashed border-garis-kuat bg-latar/75 px-6 py-10 text-center backdrop-blur-sm">
+              <div className="rounded-sedang border border-dashed border-garis-kuat bg-latar px-6 py-10 text-center">
                 <span className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-emas/15 text-[var(--teks-aksen)]" aria-hidden="true">
                   <Ikon nama="info" ukuran={22} />
                 </span>
@@ -461,7 +461,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
                 </p>
               </div>
             ) : (
-              <div className="overflow-hidden rounded-sedang border border-emas/30 bg-kartu/75 backdrop-blur-md">
+              <div className="overflow-hidden rounded-sedang border border-emas/30 bg-kartu">
                 <ul role="list" className="m-0 list-none divide-y divide-garis p-0">
                   {pengumuman.map((p) => (
                     <li
@@ -781,7 +781,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
       </main>
 
       {/* 4. Kaki Halaman (Footer) */}
-      <footer className="border-t-2 border-emas/60 bg-kartu/90 backdrop-blur-md">
+      <footer className="border-t-2 border-emas/60 bg-kartu">
         <div className="mx-auto max-w-lebar px-6 py-10 max-sempit:px-4 max-sempit:py-8">
           {/* Akses Petugas khusus ponsel (<760 px); di layar lebih lebar tombol
               yang sama ada di bar header. Jangan tampilkan keduanya sekaligus. */}

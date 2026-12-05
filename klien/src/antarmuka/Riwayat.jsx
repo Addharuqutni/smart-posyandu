@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import Chart from 'chart.js/auto'
+import {
+  Chart,
+  CategoryScale,
+  Filler,
+  LineController,
+  LineElement,
+  LinearScale,
+  PointElement,
+  Tooltip,
+} from 'chart.js'
 import { db } from '../penyimpanan/db.js'
 import { ubahPengukuran } from '../penyimpanan/kunjungan.js'
 import { labelStatus, kelasStatus, RENTANG } from '../logika/rentang.js'
@@ -38,12 +47,13 @@ export function teksWali(wali, namaIbuKandung) {
   return namaIbuKandung ? `${namaIbuKandung} (ibu kandung)` : 'Wali belum tercatat'
 }
 
+Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip)
+
 /** Riwayat ukur + grafik berat + sunting yang belum divalidasi (F-07, F-08). */
 export default function Riwayat({ sesi, balita, versiData = 0, kembali, setelahUbah }) {
   const [baris, setBaris] = useState([])
   const [wali, setWali] = useState(balita.wali ?? [])
   const [ibuKandung, setIbuKandung] = useState(balita.nama_ibu_kandung ?? null)
-  const [posyandu, setPosyandu] = useState(null)
   const [sunting, setSunting] = useState(null)
   const [galat, setGalat] = useState(null)
   const kanvas = useRef(null)
@@ -116,6 +126,9 @@ export default function Riwayat({ sesi, balita, versiData = 0, kembali, setelahU
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        // Animasi Chart.js memakai rAF terus-menerus selama transisi; di tablet
+        // kelas bawah itu terasa sebagai jeda. Grafik langsung tampil final.
+        animation: false,
         interaction: { intersect: false, mode: 'index' },
         scales: {
           x: {

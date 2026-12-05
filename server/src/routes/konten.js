@@ -39,8 +39,15 @@ router.get('/konten-publik', async (minta, balas) => {
     syarat.push(`jenis = $${params.length}`)
   }
 
+  // Artikel edukasi tarikan KodeNara bisa ~5 KB teks; kanal publik hanya
+  // menampilkan 240 karakter pertama (`ringkasan`). Kirim potongannya saja:
+  // 40 artikel x 5 KB = ~200 KB mentah yang tidak pernah dibaca utuh.
+  // Konten buatan admin (sumber_url NULL) tetap dikirim penuh.
   const baris = await banyak(
-    `SELECT id, jenis, judul, isi, kategori, tanggal, penting, urutan, dibuat_pada,
+    `SELECT id, jenis, judul,
+            CASE WHEN jenis = 'edukasi' AND sumber_url IS NOT NULL
+              THEN left(isi, 400) ELSE isi END AS isi,
+            kategori, tanggal, penting, urutan, dibuat_pada,
             posyandu_id, sumber_url
      FROM konten_publik
      WHERE ${syarat.join(' AND ')}

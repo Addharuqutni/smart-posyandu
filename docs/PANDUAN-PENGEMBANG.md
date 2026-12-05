@@ -32,7 +32,8 @@ cp .env.contoh .env               # lalu isi DATABASE_URL, KUNCI_RAHASIA, VITE_A
 npm run siapkan                   # pasang dependensi klien + server
 npm run migrasi                   # terapkan skema ke PostgreSQL
 npm run buat-admin -- admin_desa "Nama Kamu"   # akun admin pertama (sandi ditanyakan)
-npm run dev                       # API :3000 dan klien :5173 sekaligus
+npm run dev:server                # API :3000 (terminal 1)
+npm run dev:klien                 # klien :5173 (terminal 2)
 npm run uji                       # uji klien lalu server
 ```
 
@@ -295,6 +296,13 @@ lalu `location /` yang menyerahkan sisanya ke SPA:
     add_header Cache-Control "public, max-age=31536000, immutable";
   }
 
+  # Logo/manifest tidak ber-hash, tapi jarang berubah. Sehari cukup: tablet
+  # tidak perlu memvalidasi ulang 48 kB ikon pada setiap kunjungan.
+  location ~* ^/(logo-.*\.png|favicon\.ico|manifest\.webmanifest|og-image\.png)$ {
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=86400";
+  }
+
   location / {
     try_files $uri $uri/ /index.html;
     # index.html jangan di-cache: ia yang menunjuk nama aset hasil bangun baru.
@@ -310,10 +318,17 @@ gzip on;
 gzip_vary on;
 gzip_min_length 1024;
 gzip_types text/css application/javascript application/manifest+json application/json image/svg+xml;
+# WAJIB: bawaan `gzip_proxied` adalah `off`, jadi jawaban API (lewat proxy_pass)
+# TIDAK dikompresi. Tanpa baris ini /konten-publik terkirim ~200 kB mentah
+# padahal cukup ~5 kB.
+gzip_proxied any;
+gzip_comp_level 5;
 ```
 
 Berkas `.png` tidak perlu masuk `gzip_types`; sudah terkompresi. Bila memakai
-Brotli, pasang modulnya dan ulangi dengan `brotli_types` yang sama.
+Brotli, pasang modulnya dan ulangi dengan `brotli_types` yang sama (taruh
+`brotli on;` + `brotli_types ...;` di blok `http`, dan tetap setel
+`gzip_proxied any;` sebagai cadangan untuk klien tanpa Brotli).
 
 **Jangan** buka port 3000 ke publik; cukup diakses Nginx secara internal.
 
@@ -505,7 +520,7 @@ Tambahkan berkas uji baru ke daftar tes di `server/package.json`.
     tetap statis karena itu pintu depan.
 
 14. **Memakai `logo-192.png` untuk lambang 32–44 px di kepala** → 61 kB untuk
-    gambar yang diperkecil peramban jadi buram. Pakai `logo-96.png` (19,5 kB;
+    gambar yang diperkecil peramban jadi buram. Pakai `logo-96.png` (5,9 kB;
     cukup untuk 48 px @2x). `logo-192` hanya untuk `apple-touch-icon` dan
     manifest.
 
@@ -515,13 +530,13 @@ Tambahkan berkas uji baru ke daftar tes di `server/package.json`.
 
 | Hal | Angka |
 |-----|-------|
-| Uji server / klien | 163 / 135 lulus (167 server: 4 dilewati). |
+| Uji server / klien | 170 / 137 lulus (174 server: 4 dilewati). |
 | `/balita` (N+1 wali | 51 kueri 138 ms → 2 kueri 16,6 ms. |
 | `/rekap` sebaran gizi | 5.331 baris → 4 baris diangkut; 309 → 200 ms. |
 | Tarikan sinkron per halaman | 154 ms (admin) / 236 ms (kader); 0 duplikat. |
 | Tarikan dingin penuh | 433.134 baris / 252 detik. |
-| Bundel awal klien | 245 kB (gzip 75,4 kB) + 100 kB Dexie (gzip 32,9 kB) saat petugas masuk; Riwayat 221 kB (gzip 75,6 kB) saat grafik dibuka. |
-| Halaman publik di ponsel | 245 kB JS + 93 kB CSS (gzip 94 kB total) + logo 19,5 kB; tanpa Dexie, tanpa Chart.js. |
+| Bundel awal klien | 245 kB (gzip 75,4 kB) + 100 kB Dexie (gzip 32,9 kB) saat petugas masuk; Riwayat 165 kB (gzip 57,7 kB) saat grafik dibuka — Chart.js didaftarkan modular, bukan `chart.js/auto`. |
+| Halaman publik di ponsel | 245 kB JS + 93 kB CSS (gzip 94 kB total) + logo 5,9 kB; tanpa Dexie, tanpa Chart.js. |
 | Cadangan | ~39 MB untuk 433.134 baris. |
 
 ---

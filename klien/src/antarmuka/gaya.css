@@ -316,7 +316,6 @@ dialog::backdrop {
     background:
       radial-gradient(circle at 100% 0%, rgb(20 184 166 / 0.07), transparent 34rem),
       var(--color-latar);
-    background-attachment: fixed;
     -webkit-tap-highlight-color: transparent;
   }
 

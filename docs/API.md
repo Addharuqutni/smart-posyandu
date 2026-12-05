@@ -465,7 +465,7 @@ Publik. Hanya konten aktif dan `disetujui`.
 | --- | --- | --- |
 | `jenis` | string | Filter; diabaikan bila tidak sah |
 
-- Sukses `200`: `{ konten: [{ id, jenis, judul, isi, kategori, tanggal, penting, urutan, dibuat_pada, posyandu_id, sumber_url }] }`, diurutkan `urutan ASC, dibuat_pada DESC`.
+- Sukses `200`: `{ konten: [{ id, jenis, judul, isi, kategori, tanggal, penting, urutan, dibuat_pada, posyandu_id, sumber_url }] }`, diurutkan `urutan ASC, dibuat_pada DESC`. Untuk `jenis = 'edukasi'` yang punya `sumber_url` (artikel tarikan KodeNara), `isi` dipotong 400 karakter — kanal publik hanya menampilkan 240 karakter pertama. Konten buatan admin (`sumber_url` NULL) dikirim penuh.
 
 #### `GET /konten-publik/semua`
 
