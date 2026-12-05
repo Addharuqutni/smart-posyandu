@@ -41,8 +41,15 @@ function batasKunjungan(tanggalLahir) {
   return d ? iso(d) : null
 }
 
+/** Tanggal kalender hari ini menurut WIB (UTC+7), bukan UTC.
+ * Pagi WIB masih tanggal kemarin di UTC; memakai UTC menolak balita yang
+ * lahir pagi hari dan mengizinkan tanggal lahir "besok" WIB. */
+function hariIniWib(sekarang = Date.now()) {
+  return new Date(sekarang + 7 * 3600_000).toISOString().slice(0, 10)
+}
+
 /** Lahir hari ini = 0 hari (boleh); masa depan dan lebih tua 7 tahun ditolak. */
-function lahirDiterima(lahir, hariIni = new Date().toISOString().slice(0, 10)) {
+function lahirDiterima(lahir, hariIni = hariIniWib()) {
   if (!tanggalSah(lahir)) return false
   const awal = batasLahir(hariIni)
   return Boolean(awal) && lahir >= awal && lahir <= hariIni
@@ -55,4 +62,4 @@ function kunjunganDiterima(lahir, tanggal) {
   return Boolean(akhir) && tanggal >= lahir && tanggal <= akhir
 }
 
-module.exports = { MAKS_BULAN, tanggalSah, geserBulan, batasLahir, batasKunjungan, lahirDiterima, kunjunganDiterima }
+module.exports = { MAKS_BULAN, tanggalSah, geserBulan, batasLahir, batasKunjungan, lahirDiterima, kunjunganDiterima, hariIniWib }

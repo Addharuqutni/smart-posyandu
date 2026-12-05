@@ -43,3 +43,11 @@ test('tanggal ISO yang tidak ada ditolak', () => {
   assert.equal(tanggalSah('2026-11-3'), null)
   assert.ok(tanggalSah('2024-02-29'))
 })
+
+test('pagi WIB (masih tanggal kemarin di UTC) tetap menerima lahir hari ini', () => {
+  const { hariIniWib } = require('../src/domain/usia')
+  // 2026-12-06 00:30 WIB == 2026-12-05 17:30 UTC
+  const pagiWib = Date.parse('2026-12-05T17:30:00.000Z')
+  assert.equal(hariIniWib(pagiWib), '2026-12-06')
+  assert.equal(lahirDiterima('2026-12-06', hariIniWib(pagiWib)), true)
+})

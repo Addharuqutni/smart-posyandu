@@ -200,7 +200,8 @@ router.post('/sinkron', butuhLogin, async (minta, balas) => {
     // Batas usia balita 0 hari s.d. 7 tahun. Baris lama (mis. sudah tidak
     // aktif) tetap boleh disunting/dihapus agar riwayatnya tidak macet di
     // antrean sinkron; yang dilarang adalah memasukkan usia baru yang salah.
-    const tanggalServer = sekarang.toISOString().slice(0, 10)
+    // Hari ini menurut WIB: pagi WIB masih tanggal kemarin di UTC.
+    const tanggalServer = new Date(sekarang.getTime() + 7 * 3600_000).toISOString().slice(0, 10)
     const lahirTersimpan = (t) => typeof t === 'string'
       ? t.slice(0, 10) : t?.toISOString?.().slice(0, 10)
     if (namaTabel === 'balita') {
