@@ -43,9 +43,20 @@ if (env.cadanganBulanan) {
     }
   }
 
+  let jatuhTempo = 0
+
   function jadwalkan() {
-    const jeda = msKeAkhirBulanWib(2)
-    timer = setTimeout(putaran, jeda)
+    jatuhTempo = Date.now() + msKeAkhirBulanWib(2)
+    bangun()
+  }
+
+  // setTimeout tidak menerima jeda > 2^31-1 ms (~24,8 hari): Node memotongnya
+  // jadi 1 ms, sehingga jadwal bulanan berubah menjadi putaran tanpa henti.
+  // Bangun bertahap maksimal 6 jam, dan baru mencadangkan saat benar-benar jatuh tempo.
+  function bangun() {
+    const sisa = jatuhTempo - Date.now()
+    if (sisa <= 0) return putaran()
+    timer = setTimeout(bangun, Math.min(sisa, 6 * 3600_000))
     timer.unref?.()
   }
 

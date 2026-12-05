@@ -152,6 +152,9 @@ export default function Aplikasi() {
   useEffect(() => {
     let hidup = true
     async function periksa() {
+      // Tanpa jejak sesi lokal, jangan panggil /saya: warga yang cuma membaca
+      // kanal publik tidak perlu memicu 401 di konsol peramban.
+      if (!bacaPengguna()) return
       try {
         const jawab = await saya()
         if (!hidup) return
