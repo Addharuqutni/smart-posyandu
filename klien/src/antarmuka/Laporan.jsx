@@ -31,7 +31,52 @@ const WARNA_SEBARAN = {
   gizi_kurang: 'bg-kuning-800',
   gizi_buruk: 'bg-merah-700',
   gizi_buruk_berat: 'bg-merah-800',
+  normal: 'bg-hijau-700',
+  kurang: 'bg-kuning-800',
+  sangat_kurang: 'bg-merah-700',
+  risiko_lebih: 'bg-aksen-amber-ink',
+  pendek: 'bg-kuning-800',
+  sangat_pendek: 'bg-merah-700',
+  gizi_lebih: 'bg-aksen-amber-ink',
+  risiko_gizi_lebih: 'bg-kuning-800',
+  obesitas: 'bg-merah-700',
+  outlier: 'bg-garis-kuat',
   belum_dinilai: 'bg-garis-kuat',
+}
+
+/** Satu blok sebaran (BB/U, TB/U, BB/TB). */
+function Sebaran({ judul, data, total }) {
+  if (!total) {
+    return (
+      <div>
+        <h4 className="mb-2 mt-0 text-isi font-bold text-biru-950">{judul}</h4>
+        <p className="m-0 text-padat text-teks-redup">Belum ada pengukuran.</p>
+      </div>
+    )
+  }
+  return (
+    <div>
+      <h4 className="mb-2 mt-0 text-isi font-bold text-biru-950">
+        {judul} <span className="font-normal text-teks-samar">({total})</span>
+      </h4>
+      <ul className="m-0 grid list-none gap-2 p-0">
+        {Object.entries(data).map(([kode, cacah]) => (
+          <li key={kode} className="grid grid-cols-[8.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 max-mini:grid-cols-[7rem_minmax(0,1fr)_2.25rem] max-mini:gap-2">
+            <span className={`lencana-gizi ${kode} w-fit`}>
+              {labelStatus(kode) ?? 'Belum dinilai'}
+            </span>
+            <span className="h-2 overflow-hidden rounded-full bg-latar" aria-hidden="true">
+              <span
+                className={`block h-full rounded-full ${WARNA_SEBARAN[kode] ?? 'bg-garis-kuat'}`}
+                style={{ width: `${Math.round((cacah / total) * 100)}%` }}
+              />
+            </span>
+            <span className="text-right text-isi font-bold tabular-nums text-biru-950">{cacah}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 const NAMA_BULAN = [
@@ -230,7 +275,14 @@ export default function Laporan({ sesi }) {
   }
 
   const sebaran = isi?.sebaran_status_gizi ?? {}
+  const sebaranBBU = isi?.sebaran_bb_u ?? null
+  const sebaranTBU = isi?.sebaran_tb_u ?? null
+  const sebaranBBTB = isi?.sebaran_bb_tb ?? null
   const totalUkur = Object.values(sebaran).reduce((jumlah, n) => jumlah + n, 0)
+  const totalBBU = sebaranBBU ? Object.values(sebaranBBU).reduce((a, n) => a + n, 0) : 0
+  const totalTBU = sebaranTBU ? Object.values(sebaranTBU).reduce((a, n) => a + n, 0) : 0
+  const totalBBTB = sebaranBBTB ? Object.values(sebaranBBTB).reduce((a, n) => a + n, 0) : 0
+  const totalBaru = Math.max(totalBBU, totalTBU, totalBBTB)
   const tanpaAcuan = isi?.jumlah_acuan_tidak_tersedia ?? 0
 
   return (
@@ -402,36 +454,47 @@ export default function Laporan({ sesi }) {
                 <Bantuan
                   id="bantuan-sebaran"
                   label="Penjelasan sebaran status gizi"
-                  teks="Status gizi dihitung server dari berat menurut umur. Jumlah di sini hanya kunjungan bulan ini."
+                  teks="Tiga penilaian WHO 2006: berat menurut umur (BB/U), tinggi menurut umur (TB/U), dan berat menurut tinggi (BB/TB). Jumlah di sini hanya kunjungan bulan ini."
                   ukuran={15}
                 />
               </h3>
               <span className="text-padat text-teks-samar tabular-nums">
-                {totalUkur > 0 ? `${totalUkur} pengukuran` : 'Belum ada'}
+                {totalBaru > 0 ? `${totalBaru} pengukuran` : 'Belum ada'}
               </span>
             </div>
 
-            {totalUkur === 0 ? (
+            {totalBaru === 0 ? (
               <p className="mb-0 text-isi text-teks-redup">
                 Belum ada pengukuran pada bulan ini. Angka muncul setelah kunjungan terkirim dan divalidasi.
               </p>
             ) : (
-              <ul className="m-0 grid list-none gap-2.5 p-0">
-                {Object.entries(sebaran).map(([kode, cacah]) => (
-                  <li key={kode} className="grid grid-cols-[8.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 max-mini:grid-cols-[7rem_minmax(0,1fr)_2.25rem] max-mini:gap-2">
-                    <span className={`lencana-gizi ${kode} w-fit`}>
-                      {labelStatus(kode) ?? 'Belum dinilai'}
-                    </span>
-                    <span className="h-2 overflow-hidden rounded-full bg-latar" aria-hidden="true">
-                      <span
-                        className={`block h-full rounded-full ${WARNA_SEBARAN[kode] ?? 'bg-garis-kuat'}`}
-                        style={{ width: `${Math.round((cacah / totalUkur) * 100)}%` }}
-                      />
-                    </span>
-                    <span className="text-right text-isi font-bold tabular-nums text-biru-950">{cacah}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
+                <Sebaran judul="BB/U" data={sebaranBBU ?? {}} total={totalBBU} />
+                <Sebaran judul="TB/U" data={sebaranTBU ?? {}} total={totalTBU} />
+                <Sebaran judul="BB/TB" data={sebaranBBTB ?? {}} total={totalBBTB} />
+              </div>
+            )}
+
+            {totalBBU === 0 && totalUkur > 0 && (
+              <>
+                <h4 className="mb-2 mt-4 text-isi font-bold text-biru-950">Status lama (persen median)</h4>
+                <ul className="m-0 grid list-none gap-2.5 p-0">
+                  {Object.entries(sebaran).map(([kode, cacah]) => (
+                    <li key={kode} className="grid grid-cols-[8.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 max-mini:grid-cols-[7rem_minmax(0,1fr)_2.25rem] max-mini:gap-2">
+                      <span className={`lencana-gizi ${kode} w-fit`}>
+                        {labelStatus(kode) ?? 'Belum dinilai'}
+                      </span>
+                      <span className="h-2 overflow-hidden rounded-full bg-latar" aria-hidden="true">
+                        <span
+                          className={`block h-full rounded-full ${WARNA_SEBARAN[kode] ?? 'bg-garis-kuat'}`}
+                          style={{ width: `${Math.round((cacah / totalUkur) * 100)}%` }}
+                        />
+                      </span>
+                      <span className="text-right text-isi font-bold tabular-nums text-biru-950">{cacah}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
             {tanpaAcuan > 0 && (
               <p className="mt-3 mb-0 text-padat text-teks-redup">

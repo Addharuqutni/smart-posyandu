@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cariBalitaWali, keluarWali, riwayatWali } from '../jaringan/api.js'
-import { labelStatus } from '../logika/rentang.js'
+import { labelStatus, labelUkur } from '../logika/rentang.js'
 import { usiaRingkas } from '../logika/waktu.js'
 import { BarisPetak, Layar, Petak } from './Bersama.jsx'
 import Ikon from './Ikon.jsx'
@@ -301,7 +301,7 @@ export default function CekAnak({ kePublik }) {
               <Petak ikon="kunjungan" nilai={data.ringkasan.jumlah_kunjungan} label="Kunjungan tercatat" />
               <Petak ikon="grafik" nilai={angka(data.ringkasan.berat_terakhir_kg)} satuan="kg" label="Berat terakhir" />
               <Petak ikon="anak" nilai={angka(data.ringkasan.tinggi_terakhir_cm)} satuan="cm" label="Tinggi terakhir" />
-              <Petak ikon="info" warna="slate" nilai={labelStatus(data.ringkasan.status_gizi_terakhir, data.ringkasan.sumber_status_terakhir) ?? 'Belum ada'} label="Keterangan gizi terakhir" />
+              <Petak ikon="info" warna="slate" nilai={labelStatus(data.ringkasan.status_bb_u_terakhir ?? data.ringkasan.status_gizi_terakhir, data.ringkasan.sumber_status_terakhir) ?? 'Belum ada'} label="Keterangan gizi terakhir" />
             </BarisPetak>
           </div>
 
@@ -329,7 +329,7 @@ export default function CekAnak({ kePublik }) {
                         <td data-label="Berat">{angka(k.berat_kg)} kg</td>
                         <td data-label="Tinggi">{angka(k.tinggi_cm)} cm</td>
                         <td data-label="Lingkar kepala">{angka(k.lingkar_kepala_cm)} cm</td>
-                        <td data-label="Status gizi">{labelStatus(k.status_gizi, k.sumber_status) ?? '-'}</td>
+                        <td data-label="Status gizi">{labelUkur(k) ?? '-'}</td>
                       </tr>
                     ))}
                   </tbody>

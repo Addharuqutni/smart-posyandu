@@ -13,16 +13,20 @@ const AWAL = {
   berat_kg: '',
   tinggi_cm: '',
   lingkar_kepala_cm: '',
+  lingkar_lengan_atas_cm: '',
   cara_ukur_tinggi: 'terlentang',
   status_kehadiran: 'hadir',
   catatan: '',
+  kpsp: '',
+  kelas_ibu_balita: '',
+  mbg: '',
 }
 
 // Draf hanya berisi angka ukur dan catatan; tidak pernah NIK atau kredensial.
 const KUNCI_DRAF = 'draf-catat:'
 
 // Kolom angka ukur: menerima koma sebagai pemisah desimal.
-const UKUR = ['berat_kg', 'tinggi_cm', 'lingkar_kepala_cm']
+const UKUR = ['berat_kg', 'tinggi_cm', 'lingkar_kepala_cm', 'lingkar_lengan_atas_cm']
 
 function bacaDraf(idBalita) {
   try {
@@ -145,6 +149,7 @@ export default function Catat({ sesi, balitaAwal, setelahSimpan, kembali }) {
           berat_kg: isi.berat_kg,
           tinggi_cm: isi.tinggi_cm,
           lingkar_kepala_cm: isi.lingkar_kepala_cm,
+          lingkar_lengan_atas_cm: isi.lingkar_lengan_atas_cm,
         })
     if (salah.length) {
       setBidangSalah(salah)
@@ -174,9 +179,13 @@ export default function Catat({ sesi, balitaAwal, setelahSimpan, kembali }) {
         berat_kg: isi.berat_kg,
         tinggi_cm: isi.tinggi_cm,
         lingkar_kepala_cm: isi.lingkar_kepala_cm,
+        lingkar_lengan_atas_cm: isi.lingkar_lengan_atas_cm,
         cara_ukur_tinggi: isi.cara_ukur_tinggi,
         status_kehadiran: isi.status_kehadiran,
         catatan: isi.catatan || null,
+        kpsp: isi.kpsp || null,
+        kelas_ibu_balita: isi.kelas_ibu_balita === '' ? null : isi.kelas_ibu_balita,
+        mbg: isi.mbg === '' ? null : isi.mbg,
       })
       setKunjunganTerakhir(hasil.kunjungan_id)
       setSukses(true)
@@ -230,6 +239,7 @@ export default function Catat({ sesi, balitaAwal, setelahSimpan, kembali }) {
   const salahBerat = diLuarRentang('berat_kg')
   const salahTinggi = diLuarRentang('tinggi_cm')
   const salahKepala = diLuarRentang('lingkar_kepala_cm')
+  const salahLila = diLuarRentang('lingkar_lengan_atas_cm')
 
   return (
     <Layar>
@@ -596,6 +606,90 @@ export default function Catat({ sesi, balitaAwal, setelahSimpan, kembali }) {
                     Diukur pita melingkari dahi & bagian belakang kepala
                   </div>
                 </div>
+              </div>
+
+              {/* 4. LILA */}
+              <div
+                className={`flex flex-col rounded-kecil border bg-kartu p-4 transition-colors duration-200 ease-ui focus-within:border-biru-600 ${bidangSalah.includes('lingkar_lengan_atas_cm') ? 'border-merah-700 bg-merah-100' : salahLila ? 'border-aksen-amber-ink bg-aksen-amber-tint' : 'border-garis'}`}
+              >
+                <div className="mb-2.5 flex items-center justify-between">
+                  <label htmlFor="lila" className="m-0 text-isi font-bold text-teks">
+                    Lingkar lengan atas (LiLA)
+                  </label>
+                  <span className="rounded-kecil bg-garis px-2 py-0.5 text-2xs font-bold tracking-[0.02em] text-teks-redup">Opsional</span>
+                </div>
+
+                <div className="wadah-satuan">
+                  <input
+                    id="lila"
+                    name="lingkar_lengan_atas_cm"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Contoh: 14.5"
+                    value={isi.lingkar_lengan_atas_cm}
+                    onChange={(e) => ubah('lingkar_lengan_atas_cm', e.target.value)}
+                    aria-describedby="bantuan-lila"
+                    aria-invalid={bidangSalah.includes('lingkar_lengan_atas_cm') || salahLila}
+                  />
+                  <span className="satuan">cm</span>
+                </div>
+
+                <div className="mt-2.5 flex flex-col gap-1 text-padat leading-snug" id="bantuan-lila">
+                  {salahLila ? (
+                    <span className="flex items-center gap-1 font-bold text-kuning-800">
+                      <Ikon nama="peringatan" ukuran={14} />
+                      Di luar rentang ({RENTANG.lingkar_lengan_atas_cm[0]}–{RENTANG.lingkar_lengan_atas_cm[1]} cm)
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-teks-redup">
+                      Rentang wajar: {rentangTeks('lingkar_lengan_atas_cm')} cm
+                    </span>
+                  )}
+                  <div className="text-2xs text-teks-samar">
+                    Pita melingkar di tengah lengan atas kiri
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(190px,1fr))]">
+              <div className="bidang">
+                <label htmlFor="kpsp">KPSP</label>
+                <select
+                  id="kpsp"
+                  value={isi.kpsp}
+                  onChange={(e) => ubah('kpsp', e.target.value)}
+                >
+                  <option value="">Belum diperiksa</option>
+                  <option value="sesuai">Sesuai</option>
+                  <option value="meragukan">Meragukan</option>
+                  <option value="penyimpangan">Penyimpangan</option>
+                </select>
+              </div>
+              <div className="bidang">
+                <label htmlFor="kelas-ibu">Kelas Ibu Balita</label>
+                <select
+                  id="kelas-ibu"
+                  value={isi.kelas_ibu_balita === null ? '' : String(isi.kelas_ibu_balita)}
+                  onChange={(e) => ubah('kelas_ibu_balita', e.target.value === '' ? '' : e.target.value === 'true')}
+                >
+                  <option value="">Tidak dicatat</option>
+                  <option value="true">Ya</option>
+                  <option value="false">Tidak</option>
+                </select>
+              </div>
+              <div className="bidang">
+                <label htmlFor="mbg">MBG</label>
+                <select
+                  id="mbg"
+                  value={isi.mbg === null ? '' : String(isi.mbg)}
+                  onChange={(e) => ubah('mbg', e.target.value === '' ? '' : e.target.value === 'true')}
+                >
+                  <option value="">Tidak dicatat</option>
+                  <option value="true">Ya</option>
+                  <option value="false">Tidak</option>
+                </select>
               </div>
             </div>
           </section>

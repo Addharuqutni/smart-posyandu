@@ -20,6 +20,7 @@ export default function Validasi({ sesi }) {
   const [konfirmMassal, setKonfirmMassal] = useState(false)
   // Pencarian memakai debounce; respons lama tidak boleh menimpa hasil baru.
   const urutanMuat = useRef(0)
+  const sudahMuatAwal = useRef(false)
 
   useEffect(() => {
     daftarPosyandu()
@@ -81,6 +82,10 @@ export default function Validasi({ sesi }) {
   }, [])
 
   useEffect(() => {
+    if (!sudahMuatAwal.current) {
+      sudahMuatAwal.current = true
+      return
+    }
     const jeda = setTimeout(() => muat(cari), 300)
     return () => clearTimeout(jeda)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,7 +264,7 @@ export default function Validasi({ sesi }) {
             </button>
           </div>
 
-          <dl className="mb-3 grid grid-cols-3 gap-px overflow-hidden rounded-kecil border border-garis bg-garis">
+          <dl className="mb-3 grid grid-cols-3 gap-px overflow-hidden rounded-kecil border border-garis bg-garis [grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))]">
             <div className="bg-kartu px-2.5 py-2">
               <dt className="text-2xs font-semibold uppercase tracking-[0.075em] text-teks-samar">Berat</dt>
               <dd className="m-0 mt-0.5 flex items-baseline gap-0.5 text-subjudul leading-none font-bold tabular-nums text-biru-950">
@@ -275,10 +280,33 @@ export default function Validasi({ sesi }) {
               </dd>
             </div>
             <div className="bg-kartu px-2.5 py-2">
-              <dt className="text-2xs font-semibold uppercase tracking-[0.075em] text-teks-samar">Keterangan gizi</dt>
+              <dt className="text-2xs font-semibold uppercase tracking-[0.075em] text-teks-samar">LiLA</dt>
+              <dd className="m-0 mt-0.5 flex items-baseline gap-0.5 text-subjudul leading-none font-bold tabular-nums text-biru-950">
+                {k.pengukuran?.lingkar_lengan_atas_cm ?? '-'}
+                <span className="text-padat font-semibold text-teks-redup">cm</span>
+              </dd>
+            </div>
+            <div className="bg-kartu px-2.5 py-2">
+              <dt className="text-2xs font-semibold uppercase tracking-[0.075em] text-teks-samar">BB/U</dt>
               <dd className="m-0 mt-1">
-                <span className={`lencana-gizi w-fit ${kelasStatus(k.pengukuran?.status_gizi, k.pengukuran?.sumber_status)}`}>
-                  {labelStatus(k.pengukuran?.status_gizi, k.pengukuran?.sumber_status) ?? 'Belum dinilai'}
+                <span className={`lencana-gizi w-fit ${kelasStatus(k.pengukuran?.status_bb_u ?? k.pengukuran?.status_gizi, k.pengukuran?.status_bb_u ? null : k.pengukuran?.sumber_status)}`}>
+                  {labelStatus(k.pengukuran?.status_bb_u ?? k.pengukuran?.status_gizi, k.pengukuran?.status_bb_u ? null : k.pengukuran?.sumber_status) ?? 'Belum dinilai'}
+                </span>
+              </dd>
+            </div>
+            <div className="bg-kartu px-2.5 py-2">
+              <dt className="text-2xs font-semibold uppercase tracking-[0.075em] text-teks-samar">TB/U</dt>
+              <dd className="m-0 mt-1">
+                <span className={`lencana-gizi w-fit ${kelasStatus(k.pengukuran?.status_tb_u)}`}>
+                  {labelStatus(k.pengukuran?.status_tb_u) ?? '-'}
+                </span>
+              </dd>
+            </div>
+            <div className="bg-kartu px-2.5 py-2">
+              <dt className="text-2xs font-semibold uppercase tracking-[0.075em] text-teks-samar">BB/TB</dt>
+              <dd className="m-0 mt-1">
+                <span className={`lencana-gizi w-fit ${kelasStatus(k.pengukuran?.status_bb_tb)}`}>
+                  {labelStatus(k.pengukuran?.status_bb_tb) ?? '-'}
                 </span>
               </dd>
             </div>

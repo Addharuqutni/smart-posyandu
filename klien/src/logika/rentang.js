@@ -4,12 +4,14 @@ export const RENTANG = {
   berat_kg: [1, 40],
   tinggi_cm: [30, 130],
   lingkar_kepala_cm: [25, 60],
+  lingkar_lengan_atas_cm: [8, 30],
 }
 
 export const LABEL = {
   berat_kg: 'Berat (kg)',
   tinggi_cm: 'Tinggi (cm)',
   lingkar_kepala_cm: 'Lingkar kepala (cm)',
+  lingkar_lengan_atas_cm: 'LiLA (cm)',
 }
 
 /** Kolom yang nilainya di luar rentang. Kosong = semua wajar. */
@@ -29,7 +31,38 @@ export const PESAN_STATUS = {
   gizi_kurang: 'Gizi kurang',
   gizi_buruk: 'Gizi buruk',
   gizi_buruk_berat: 'Gizi buruk (berat)',
+  normal: 'Normal',
+  kurang: 'Kurang',
+  sangat_kurang: 'Sangat kurang',
+  risiko_lebih: 'Risiko lebih',
+  pendek: 'Pendek',
+  sangat_pendek: 'Sangat pendek',
+  gizi_lebih: 'Gizi lebih',
+  risiko_gizi_lebih: 'Risiko gizi lebih',
+  obesitas: 'Obesitas',
+  outlier: 'Outlier',
   belum_dinilai: 'Belum dinilai',
+}
+
+/**
+ * Status yang ditampilkan untuk satu pengukuran.
+ * Baris e-PPGBM memakai status_bb_u; baris lama (persen median) memakai
+ * status_gizi. Keduanya tidak pernah digabung dalam satu label.
+ */
+export function statusUkur(ukur) {
+  if (!ukur) return { kode: null, sumber: null }
+  if (ukur.status_bb_u) return { kode: ukur.status_bb_u, sumber: null }
+  return { kode: ukur.status_gizi ?? null, sumber: ukur.sumber_status ?? null }
+}
+
+export function labelUkur(ukur) {
+  const { kode, sumber } = statusUkur(ukur)
+  return labelStatus(kode, sumber)
+}
+
+export function kelasUkur(ukur) {
+  const { kode, sumber } = statusUkur(ukur)
+  return kelasStatus(kode, sumber)
 }
 
 export const ACUAN_TIDAK_TERSEDIA = 'acuan_tidak_tersedia'

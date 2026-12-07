@@ -122,7 +122,12 @@ export default function Beranda({
         const peta = {}
         for (const [idBalita, k] of terakhir) {
           const u = ukurPerKunjungan.get(k.id)
-          if (u?.status_gizi || u?.sumber_status) peta[idBalita] = { status: u.status_gizi ?? null, sumber: u.sumber_status ?? null }
+          if (u?.status_bb_u || u?.status_gizi || u?.sumber_status) {
+            peta[idBalita] = {
+              status: u.status_bb_u ?? u.status_gizi ?? null,
+              sumber: u.status_bb_u ? null : (u.sumber_status ?? null),
+            }
+          }
         }
         if (!hidup) return
         cacheStatus.current.set(kunciHalaman, peta)

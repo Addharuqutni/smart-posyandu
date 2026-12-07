@@ -38,6 +38,10 @@ export default function Masuk({ saatMasuk, kePublik }) {
         setGalat('Username atau kata sandi salah.')
       } else if (salah instanceof GagalJaringan) {
         setGalat('Tidak bisa menghubungi server. Sambungkan tablet ke jaringan.')
+      } else if (salah.status >= 500) {
+        // Termasuk 502/504 dari Nginx dan 500 dari proksi Vite saat API mati.
+        // "Muat ulang halaman" menyesatkan: yang perlu dihidupkan servernya.
+        setGalat('Server sedang bermasalah. Coba lagi beberapa saat lagi.')
       } else {
         // Galat selain jaringan (mis. kode klien gagal) jangan dilaporkan
         // sebagai masalah jaringan: itu menyesatkan pencarian penyebab.

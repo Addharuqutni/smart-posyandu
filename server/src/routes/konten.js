@@ -2,6 +2,7 @@ const express = require('express')
 const crypto = require('node:crypto')
 const { banyak, satu, kueri } = require('../db/pool')
 const { butuhLogin, butuhPeran } = require('../middleware/auth')
+const cachePublik = require('../domain/cache-publik')
 
 const router = express.Router()
 
@@ -31,11 +32,12 @@ function butuhPersetujuan(jenis, peran) {
 // 1. GET /konten-publik: Ambil konten aktif untuk publik (tidak perlu login)
 router.get('/konten-publik', async (minta, balas) => {
   const { jenis } = minta.query
+  const jenisSah = jenis && JENIS_SAH.includes(jenis) ? jenis : ''
   const syarat = ['dihapus_pada IS NULL', 'aktif = TRUE', "status_persetujuan = 'disetujui'"]
   const params = []
 
-  if (jenis && JENIS_SAH.includes(jenis)) {
-    params.push(jenis)
+  if (jenisSah) {
+    params.push(jenisSah)
     syarat.push(`jenis = $${params.length}`)
   }
 
@@ -43,18 +45,22 @@ router.get('/konten-publik', async (minta, balas) => {
   // menampilkan 240 karakter pertama (`ringkasan`). Kirim potongannya saja:
   // 40 artikel x 5 KB = ~200 KB mentah yang tidak pernah dibaca utuh.
   // Konten buatan admin (sumber_url NULL) tetap dikirim penuh.
-  const baris = await banyak(
-    `SELECT id, jenis, judul,
-            CASE WHEN jenis = 'edukasi' AND sumber_url IS NOT NULL
-              THEN left(isi, 400) ELSE isi END AS isi,
-            kategori, tanggal, penting, urutan, dibuat_pada,
-            posyandu_id, sumber_url
-     FROM konten_publik
-     WHERE ${syarat.join(' AND ')}
-     ORDER BY urutan ASC, dibuat_pada DESC`,
-    params,
-  )
-  balas.json({ konten: baris })
+  const muatan = await cachePublik.ambil(`konten:${jenisSah || 'semua'}`, async () => {
+    const baris = await banyak(
+      `SELECT id, jenis, judul,
+              CASE WHEN jenis = 'edukasi' AND sumber_url IS NOT NULL
+                THEN left(isi, 400) ELSE isi END AS isi,
+              kategori, tanggal, penting, urutan, dibuat_pada,
+              posyandu_id, sumber_url
+       FROM konten_publik
+       WHERE ${syarat.join(' AND ')}
+       ORDER BY urutan ASC, dibuat_pada DESC`,
+      params,
+    )
+    return { konten: baris }
+  })
+  balas.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120')
+  balas.json(muatan)
 })
 
 // 2. GET /konten-publik/semua: Daftar untuk pengelola.
@@ -184,6 +190,7 @@ router.post('/konten-publik', butuhLogin, async (minta, balas) => {
     ],
   )
 
+  cachePublik.kosongkan('konten:')
   await catatKonten(minta, 'buat', id, { judul: baru.judul, jenis: baru.jenis })
   balas.status(201).json(baru)
 })
@@ -220,6 +227,7 @@ router.post('/konten-publik/:id/putuskan', NakesAtaudmin, async (minta, balas) =
     return balas.status(404).json({ detail: 'jadwal_tidak_ditemukan', rincian: 'Hanya jadwal Posyandu yang butuh persetujuan.' })
   }
 
+  cachePublik.kosongkan('konten:')
   await catatKonten(minta, 'ubah', id, {
     keputusan, status_persetujuan: hasil.status_persetujuan, judul: hasil.judul,
   })
@@ -313,6 +321,7 @@ router.patch('/konten-publik/:id', butuhLogin, async (minta, balas) => {
   )
   if (!hasil) return balas.status(404).json({ detail: 'konten_tidak_ditemukan' })
 
+  cachePublik.kosongkan('konten:')
   await catatKonten(minta, 'ubah', id, {
     judul: hasil.judul, jenis: hasil.jenis, status_persetujuan: hasil.status_persetujuan,
   })
@@ -346,6 +355,7 @@ router.delete('/konten-publik/:id', butuhLogin, async (minta, balas) => {
     return balas.status(404).json({ detail: 'konten_tidak_ditemukan' })
   }
 
+  cachePublik.kosongkan('konten:')
   await catatKonten(minta, 'hapus', id, { judul: null })
   balas.status(204).end()
 })

@@ -38,24 +38,25 @@ sesi tetap tersimpan selama 7 hari (tablet kader) atau 8 jam (admin).
 
 | Peran | Layar Utama | Kegunaan |
 |-------|-------------|----------|
-| **Kader** | Balita, Tambah, Perangkat | Mencatat pengukuran balita, mendaftarkan balita baru, cek riwayat sesi perangkat. |
-| **Petugas Kesehatan (Nakes)** | Validasi, Perangkat | Memeriksa dan memvalidasi hasil ukur dari kader, memberi catatan tindak lanjut gizi. |
+| **Kader** | Balita, Tambah, Jadwal | Mencatat pengukuran balita (termasuk LiLA, KPSP, Kelas Ibu Balita, MBG), mendaftarkan balita baru, melihat riwayat & grafik, serta mengusulkan jadwal Posyandu. |
+| **Petugas Kesehatan (Nakes)** | Validasi, Jadwal, Rekap | Memeriksa dan memvalidasi hasil ukur dari kader (BB, TB, LiLA, status BB/U, TB/U, BB/TB), memberi catatan tindak lanjut gizi, serta menyetujui jadwal Posyandu. |
+| **Admin Desa** | Rekap, Balita, Posyandu, Akun, Konten, Log | Mengelola data balita (termasuk impor e-PPGBM), akun, Posyandu, konten kanal publik, rekap bulanan & ekspor CSV 28 kolom, cadangan/pemulihan, dan log aktivitas. |
 | **Wali / Orang Tua** | Cek Perkembangan Anak (tanpa akun) | Melihat riwayat pengukuran anaknya sendiri dengan nama + NIK anak + tanggal lahir. |
 
 ### Kader — alur harian
 
 1. **Balita**: daftar balita per posyandu. Ketik nama di kotak pencarian untuk mencari. Balita yang sudah/belum diukur bulan ini ditandai dengan jelas.
 
-2. **Catat kunjungan**: pilih balita → **Catat** → isi timbang BB, TB, lingkar kepala, cara ukur, dan status kehadiran. Formulir otomatis menyimpan draf lokal saat mengetik.
+2. **Catat kunjungan**: pilih balita → **Catat** → isi timbang BB, TB, lingkar kepala, LiLA (8–30 cm), cara ukur, dan status kehadiran. Bila sudah diperiksa, isi juga **KPSP** (Sesuai/Meragukan/Penyimpangan), **Kelas Ibu Balita** (Ya/Tidak), dan **MBG** (Ya/Tidak). Formulir otomatis menyimpan draf lokal saat mengetik.
 
-3. **Tambah balita baru**: buka tab **Tambah** bila ada balita baru yang belum terdata di sistem.
+3. **Tambah balita baru**: buka tab **Tambah** bila ada balita baru yang belum terdata di sistem. Isi identitas balita (termasuk berat lahir & panjang lahir bila ada) serta data wali/orang tua (termasuk RT/RW).
 
-4. **Riwayat & Grafik Pertumbuhan**: buka **Riwayat** pada balita untuk melihat grafik pertumbuhan KMS (berat/umur) dan riwayat kunjungan sebelumnya.
+4. **Riwayat & Grafik Pertumbuhan**: buka **Riwayat** pada balita (dapat dibuka langsung lewat alamat `/app/riwayat/<id-balita>`, termasuk oleh admin desa) untuk melihat grafik pertumbuhan KMS (berat/umur), riwayat kunjungan (termasuk LiLA dan status BB/U), serta tabel **Pemeriksaan & program** berisi KPSP, Kelas Ibu Balita, dan MBG per kunjungan.
 
 ### Nakes — memvalidasi pengukuran
 
-1. Buka layar **Validasi**: berisi daftar pengukuran balita yang masuk dari kader.
-2. Periksa angka hasil pengukuran. Bila valid, tekan **Validasi**.
+1. Buka layar **Validasi**: berisi daftar pengukuran balita yang masuk dari kader (menampilkan Berat, Tinggi, LiLA, serta lencana BB/U, TB/U, BB/TB).
+2. Periksa angka hasil pengukuran. Bila valid, tekan **Validasi** (atau **Validasi semua** untuk menyetujui seluruh daftar yang tersaring sekaligus). Validasi otomatis menghitung z-skor WHO 2006 (BB/U, TB/U, BB/TB) dan status naik berat badan (`T`/`N`/`B`) di server.
 3. Beri catatan **Tindak Lanjut** jika balita memerlukan penanganan khusus (misal: rujukan puskesmas atau PMT).
 
 ### Wali / Orang Tua — Cek Perkembangan Anak (tanpa akun)
@@ -77,11 +78,12 @@ dicarikan sendiri** — tidak bisa membuka anak lain lewat alamat.
 
 ### Admin Desa — pengelolaan & pengawasan
 
-1. **Balita**: Menambah, mengubah identitas, atau menonaktifkan data balita se-desa.
-2. **Rekap**: Melihat ringkasan kehadiran bulanan, status gizi per posyandu, dan tombol **Unduh CSV** untuk laporan.
+1. **Balita**: Menambah, mengubah identitas (termasuk berat/panjang lahir dan RT/RW wali), atau menonaktifkan data balita se-desa. Daftar seluruh balita langsung tampil otomatis tanpa perlu memilih Posyandu dulu (saringan Posyandu bersifat opsional). Admin juga dapat membuka halaman **Riwayat** tiap balita.
+2. **Rekap**: Melihat ringkasan kehadiran bulanan, sebaran status gizi tiga indikator WHO 2006 (**BB/U**, **TB/U**, **BB/TB**) serta indikator persen median lama, dan tombol **Unduh CSV** format e-PPGBM (28 kolom) untuk laporan.
 3. **Akun**: Membuat dan mengelola akun kader/nakes, mengatur kata sandi, serta menonaktifkan akun yang tidak dipakai lagi.
 4. **Konten**: Menulis jadwal, informasi layanan, pengumuman, dan materi edukasi yang tayang di kanal publik (lihat bagian 3a).
-5. **Log Aktivitas**: Melihat catatan siapa masuk, kapan, dan perubahan data apa yang terjadi. Hanya admin desa yang bisa membuka layar ini.
+5. **Impor**: Memasukkan data e-PPGBM dari Excel/CSV (lihat bagian 3b).
+6. **Log Aktivitas**: Melihat catatan siapa masuk, kapan, dan perubahan data apa yang terjadi. Hanya admin desa yang bisa membuka layar ini.
 
 #### 3a. Kanal publik dan konten warga
 
@@ -169,6 +171,42 @@ sinyal, lalu tekan **Kirim sekarang**.
 
 ---
 
+#### 3b. Impor data dari Excel/CSV (admin desa)
+
+Di layar **Balita**, tepat di bawah form **Balita baru**, ada kartu **Impor dari
+Excel/CSV**. Fitur ini untuk memasukkan data balita dan kunjungan bulanan
+berformat **e-PPGBM (28 kolom)** tanpa mengetik ulang.
+
+1. Bila belum memiliki berkas, tekan **Unduh contoh Excel (.xlsx)** (sudah dilengkapi
+   lembar *Application List* + lembar *Panduan Pengisian*) atau **Unduh contoh CSV (.csv)**,
+   atau buka **Lihat rincian 28 kolom & aturan pengisian berkas** langsung di kartu tersebut.
+2. Tekan **Pilih berkas**, pilih satu berkas `.xlsx`, `.xls`, atau `.csv` (ekspor langsung
+   dari e-PPGBM seperti `KETENGER NOV.xlsx` bisa diunggah tanpa diedit).
+3. Tunggu pratinjau: jumlah baris terbaca, jumlah kolom e-PPGBM dikenali, balita baru vs
+   sudah terdaftar, rincian kunjungan per Posyandu, cuplikan 5 baris pertama, dan daftar
+   peringatan (mis. LiLA di luar 8–30 cm).
+4. Periksa cuplikan & peringatan. Baris yang berat/tanggal/Posyandunya tidak valid dilewati
+   dengan peringatan, bukan disimpan setengah.
+5. Tekan **Simpan impor**. Daftar Posyandu dan daftar balita di bawahnya otomatis diperbarui.
+
+Yang perlu diketahui:
+
+- **Balita dicocokkan**, bukan selalu dibuat baru: lewat NIK 16 digit, lalu nama +
+  tanggal lahir (toleran salah ketik kecil). Unggah berkas bulan berikutnya akan
+  menambah kunjungan ke balita yang sama.
+- **Tanggal yang sama diperbarui**, bukan digandakan. Unggah ulang aman.
+- **28 kolom e-PPGBM** dikenali (6 kolom wajib: `Nama`, `JK`, `Tgl Lahir`, `Posyandu`,
+  `Tanggal Pengukuran`, `Berat`; 22 kolom lainnya opsional). Mendukung pemisah `,` maupun `;`
+  pada CSV, desimal koma/titik, serta konversi otomatis berat gram (mis. `3245` / `9915`) ke kg.
+- **Status gizi otomatis**: bila kolom status (`BB/U`, `TB/U`, `BB/TB`, z-skor) kosong, server
+  menghitung otomatis memakai acuan WHO 2006. `Naik Berat Badan` juga dihitung dari kunjungan
+  sebelumnya bila kosong. `LiLA`, `KPSP`, `Kelas Ibu Balita`, dan `MBG` ikut tersimpan.
+- **NIK dienkripsi** seperti data lain. NIK 10 digit (rekam lama) disimpan apa
+  adanya dan diberi peringatan.
+- **Hanya admin desa** yang bisa mengimpor. Berkas maksimal 16 MB / 5.000 baris.
+- Hasil impor tercatat di **Log** sebagai satu baris `impor_unggah` (bukan ratusan).
+
+---
 ## 4. Cadangan & pemulihan (admin desa)
 
 Buka layar **Rekap** → bagian **Cadangan**.
@@ -183,14 +221,18 @@ Buka layar **Rekap** → bagian **Cadangan**.
 - **Cadangan pengaman**: Sebelum pemulihan berjalan, server otomatis membuat cadangan darurat (berawalan `posyandu-pengaman-`).
 ## 5. Rekap bulanan (admin desa)
 
-Layar **Rekap**: pilih bulan → tampil ringkasan kunjungan, sebaran status gizi,
-dan rata-rata persen median. Ada tombol **Unduh CSV** untuk diolah di Excel.
+Layar **Rekap**: pilih bulan → tampil ringkasan kunjungan, sebaran status gizi
+tiga indikator WHO 2006 (**BB/U**, **TB/U**, **BB/TB**), sebaran persen median
+lama bila ada, dan rata-rata persen median. Ada tombol **Unduh CSV** berisi 28
+kolom berformat e-PPGBM (tanpa NIK secara bawaan) untuk diolah di Excel.
 
 ---
 
 ## 6. Keamanan & data pribadi
 
-- **NIK** dienkripsi di penyimpanan; tidak pernah muncul pada ekspor yang diedarkan.
+- **NIK** dienkripsi di penyimpanan; tidak muncul secara bawaan pada ekspor CSV
+  yang diedarkan (bila admin desa secara eksplisit meminta ekspor dengan NIK
+  untuk keperluan e-PPGBM, permintaan itu ikut dicatat di log audit).
 
 - **Ekspor** selalu membubuhi cap waktu dan nama pemakai, dan dicatat di log audit.
 
@@ -213,7 +255,7 @@ dan rata-rata persen median. Ada tombol **Unduh CSV** untuk diolah di Excel.
 | "Tidak bisa terhubung" | Tidak ada sinyal. Aplikasi tetap menyimpan data secara luring di perangkat. |
 | Data tak kunjung terkirim | Pastikan sinyal stabil, biarkan aplikasi terbuka, lalu tekan **Kirim sekarang**. |
 | Data ditolak server | Jam perangkat meleset lebih dari 24 jam. Aktifkan tanggal dan waktu otomatis di tablet. |
-| Pengukuran ditolak | Angka berat/tinggi di luar batas wajar. Cek kembali angka timbangan. |
+| Pengukuran ditolak | Angka berat (1–40 kg), tinggi (30–130 cm), lingkar kepala (25–60 cm), atau LiLA (8–30 cm) di luar batas wajar. Cek kembali angka timbangan. |
 | Lupa kata sandi | Hubungi admin desa untuk reset kata sandi lewat menu **Akun**. |
 | "Cek Anak" tak bisa dibuka | Nama atau NIK anak belum cocok dengan data yang tercatat. Pastikan penulisan nama sama persis; bila tetap gagal, minta kader memeriksa data balita. Salah 5 kali → tunggu 15 menit. |
 
@@ -235,19 +277,12 @@ dan rata-rata persen median. Ada tombol **Unduh CSV** untuk diolah di Excel.
 
 Untuk menghindari ekspektasi yang salah, ini belum ada:
 
-- Login dua faktor (2FA). |
-
-- Ekspor PDF. |
-
-- Lampiran foto. |
-
-- Imunisasi & ibu hamil. |
-
-- Dasbor wilayah (kecamatan/kabupaten). |
-
-- Z-skor WHO (saat ini dipakai acuan yang sudah ada di basis data. |
-
-- Pemangkasan otomatis log audit. |
+- Login dua faktor (2FA).
+- Ekspor PDF langsung dari aplikasi.
+- Lampiran foto.
+- Modul imunisasi & ibu hamil.
+- Dasbor wilayah (kecamatan/kabupaten).
+- Pemangkasan otomatis log audit.
 
 Bila butuh salah satunya, catat di buku hambatan.
 
@@ -256,16 +291,16 @@ Bila butuh salah satunya, catat di buku hambatan.
 ## 10. Pertanyaan yang sering muncul
 
 **Apakah data hilang kalau tak ada sinyal?** Tidak. Aplikasi menyimpan dulu di
-tablet, lalu mengirim otomatis saat sinyal kembali. |
+tablet, lalu mengirim otomatis saat sinyal kembali.
 
 **Berapa lama data tersimpan di tablet?** Sampai terkirim. Jangan hapus data Chrome
-sampai antrean kosong. |
+sampai antrean kosong.
 
 **Apakah saya harus menekan tombol sinkron?** Tidak. Sinkron berjalan otomatis.
-Tombol "Kirim sekarang" hanya untuk mempercepat. |
+Tombol "Kirim sekarang" hanya untuk mempercepat.
 
 **Mengapa jam harus otomatis?** Karena server menolak data yang jamnya meleset
-lebih dari 24 jam. |
+lebih dari 24 jam.
 
 Nomor admin desa: ________________ (isi di buku Posyandu.)
 

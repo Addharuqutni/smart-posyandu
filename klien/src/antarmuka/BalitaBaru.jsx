@@ -11,9 +11,12 @@ const AWAL = {
   posyandu_id: '',
   tanggal_lahir: '',
   nik: '',
+  berat_lahir_kg: '',
+  panjang_lahir_cm: '',
   wali_nama: '',
   hubungan: 'ibu_kandung',
   nomor_kontak: '',
+  rt_rw: '',
   alamat: '',
 }
 
@@ -64,11 +67,14 @@ export default function BalitaBaru({ sesi, setelahSimpan, kembali }) {
         jenis_kelamin: isi.jenis_kelamin,
         tanggal_lahir: isi.tanggal_lahir,
         nik: isi.nik.trim(),
+        berat_lahir_kg: isi.berat_lahir_kg,
+        panjang_lahir_cm: isi.panjang_lahir_cm,
         wali: {
           posyandu_id: isi.posyandu_id,
           nama_lengkap: isi.wali_nama,
           hubungan: isi.hubungan,
           nomor_kontak: isi.nomor_kontak,
+          rt_rw: isi.rt_rw,
           alamat: isi.alamat,
           nik: null,
         },
@@ -210,6 +216,32 @@ export default function BalitaBaru({ sesi, setelahSimpan, kembali }) {
                 </select>
               </div>
 
+              <div className="bidang">
+                <label htmlFor="bb-lahir">Berat lahir (kg)</label>
+                <input
+                  id="bb-lahir"
+                  name="berat_lahir_kg"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="cth. 3.1"
+                  value={isi.berat_lahir_kg}
+                  onChange={(e) => ubah('berat_lahir_kg', e.target.value)}
+                />
+              </div>
+
+              <div className="bidang">
+                <label htmlFor="tb-lahir">Panjang lahir (cm)</label>
+                <input
+                  id="tb-lahir"
+                  name="panjang_lahir_cm"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="cth. 49"
+                  value={isi.panjang_lahir_cm}
+                  onChange={(e) => ubah('panjang_lahir_cm', e.target.value)}
+                />
+              </div>
+
               <div className="bidang col-span-2 max-sempit:col-span-1">
                 <label htmlFor="nik">
                   <span>NIK balita</span>
@@ -290,6 +322,18 @@ export default function BalitaBaru({ sesi, setelahSimpan, kembali }) {
                   placeholder="cth. 08123456789"
                   value={isi.nomor_kontak}
                   onChange={(e) => ubah('nomor_kontak', e.target.value)}
+                />
+              </div>
+
+              <div className="bidang">
+                <label htmlFor="wali-rt-rw">RT / RW</label>
+                <input
+                  id="wali-rt-rw"
+                  name="rt_rw"
+                  autoComplete="off"
+                  placeholder="cth. 7/2"
+                  value={isi.rt_rw}
+                  onChange={(e) => ubah('rt_rw', e.target.value)}
                 />
               </div>
 

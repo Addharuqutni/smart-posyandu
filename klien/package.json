@@ -11,7 +11,6 @@
     "cek:jenis": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "chart.js": "^4.6.1",
     "dexie": "^4.0.8",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

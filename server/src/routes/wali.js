@@ -44,6 +44,8 @@ function ringkasanDari(baris) {
     berat_terakhir_kg: terakhir?.berat_kg ?? null,
     tinggi_terakhir_cm: mundur.find((b) => b.tinggi_cm != null)?.tinggi_cm ?? null,
     status_gizi_terakhir: mundur.find((b) => b.status_gizi)?.status_gizi ?? null,
+    // Baris e-PPGBM memakai status_bb_u; wali hanya melihat status ini.
+    status_bb_u_terakhir: mundur.find((b) => b.status_bb_u)?.status_bb_u ?? null,
     // Missing growth reference is not "unassessed": report the reason explicitly.
     sumber_status_terakhir:
       mundur.find((b) => b.status_gizi || b.sumber_status)?.sumber_status ?? null,
@@ -168,25 +170,28 @@ router.get('/wali/riwayat', async (minta, balas) => {
 
   // Whitelist kolom: NIK, alamat/kontak wali, kader, catatan internal, dan
   // kunjungan yang belum diperiksa nakes tidak pernah keluar.
-  const baris = await banyak(
-    `SELECT k.tanggal_kunjungan, k.usia_bulan, k.status_kehadiran,
-           p.berat_kg, p.tinggi_cm, p.lingkar_kepala_cm, p.status_gizi, p.sumber_status
-     FROM kunjungan k
-     LEFT JOIN pengukuran p ON p.kunjungan_id = k.id AND p.dihapus_pada IS NULL
-     WHERE k.balita_id = $1 AND k.dihapus_pada IS NULL
-       AND k.divalidasi_oleh IS NOT NULL
-     ORDER BY k.tanggal_kunjungan, k.id LIMIT 200`,
-    [sesi.balita_id],
-  )
-  // Nama dan hubungan wali boleh keluar; NIK, kontak, dan alamat tidak.
-  const wali = await banyak(
-    `SELECT o.nama_lengkap, bo.hubungan
-     FROM balita_orang_tua bo
-     JOIN orang_tua o ON o.id = bo.orang_tua_id AND o.dihapus_pada IS NULL
-     WHERE bo.balita_id = $1 AND bo.dihapus_pada IS NULL
-     ORDER BY bo.kontak_utama DESC NULLS LAST, o.dibuat_pada`,
-    [sesi.balita_id],
-  )
+  const [baris, wali] = await Promise.all([
+    banyak(
+      `SELECT k.tanggal_kunjungan, k.usia_bulan, k.status_kehadiran,
+             p.berat_kg, p.tinggi_cm, p.lingkar_kepala_cm,
+             p.status_gizi, p.status_bb_u, p.sumber_status
+       FROM kunjungan k
+       LEFT JOIN pengukuran p ON p.kunjungan_id = k.id AND p.dihapus_pada IS NULL
+       WHERE k.balita_id = $1 AND k.dihapus_pada IS NULL
+         AND k.divalidasi_oleh IS NOT NULL
+       ORDER BY k.tanggal_kunjungan, k.id LIMIT 200`,
+      [sesi.balita_id],
+    ),
+    // Nama dan hubungan wali boleh keluar; NIK, kontak, dan alamat tidak.
+    banyak(
+      `SELECT o.nama_lengkap, bo.hubungan
+       FROM balita_orang_tua bo
+       JOIN orang_tua o ON o.id = bo.orang_tua_id AND o.dihapus_pada IS NULL
+       WHERE bo.balita_id = $1 AND bo.dihapus_pada IS NULL
+       ORDER BY bo.kontak_utama DESC NULLS LAST, o.dibuat_pada`,
+      [sesi.balita_id],
+    ),
+  ])
   balas.json({
     balita: {
       nama_lengkap: sesi.nama_lengkap,

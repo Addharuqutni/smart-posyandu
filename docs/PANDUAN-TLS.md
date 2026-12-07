@@ -81,12 +81,23 @@ server {
     # subdomain juga HTTPS.
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
 
+    # Harus di level server/http, bukan di dalam location regex (Nginx
+    # menolak client_max_body_size di dalam location).
+    client_max_body_size 260m;
+
+    # Kompresi teks/JSON/JS/CSS (termasuk respons proksi dari Node).
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml application/manifest+json;
+
     root /var/www/posyandu/klien/dist;
     index index.html;
 
     # Daftar path API harus sama dengan JALUR_API di klien/vite.config.js.
     # Tambahkan rute baru ke sini bila Express mendapat rute baru.
-    location ~ ^/(masuk|keluar|saya|akun-saya|sinkron|balita|kunjungan|validasi|pengguna|sesi|rekap|ekspor\.csv|kualitas|cadangan|posyandu|konten-publik|aktivitas|wali|sehat|metrik|waktu)(/|$|\?) {
+    location ~ ^/(masuk|keluar|saya|akun-saya|sinkron|balita|kunjungan|validasi|pengguna|sesi|rekap|ekspor\.csv|kualitas|cadangan|posyandu|konten-publik|aktivitas|wali|sehat|metrik|waktu|impor)(/|$|\?) {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
@@ -95,12 +106,28 @@ server {
         proxy_read_timeout 120s;
     }
 
+    # Aset hasil Vite memiliki hash isi (immutable): simpan lama di browser/CDN.
+    location ^~ /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Service worker dan index.html tidak boleh di-cache basi agar pembaruan segera aktif.
+    location = /sw.js {
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        try_files $uri =404;
+    }
+
     # Sisanya adalah aplikasi React (SPA).
     location / {
+        add_header Cache-Control "no-cache" always;
         try_files $uri $uri/ /index.html;
     }
 }
 ```
+
+> **Catatan Cloudflare (bila domain memakai proksi oranye Cloudflare):**
+> Tambahkan `real_ip_header CF-Connecting-IP;` beserta rentang IP resmi Cloudflare (`set_real_ip_from ...;`) pada konfigurasi Nginx agar `$remote_addr` dan pembatas laju per-IP di Node membaca IP asli warga, bukan IP edge Cloudflare.
 
 Uji konfigurasi sebelum memuat ulang:
 
@@ -125,7 +152,7 @@ header ini sudah termasuk daftar CORS yang diizinkan server.
 ```bash
 sudo apt update
 sudo apt install -y certbot python3-certbot-nginx
-sudo certonly --nginx -d posyandu.desa.example
+sudo certbot certonly --nginx -d posyandu.desa.example
 sudo nginx -t && sudo systemctl reload nginx
 
 # Simulasi perpanjangan: pastikan tidak ada error sebelum mengandalkan cron.

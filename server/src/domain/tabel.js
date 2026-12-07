@@ -25,19 +25,19 @@ const KOLOM = {
     'panjang_lahir_cm', 'aktif', 'terjadi_pada',
   ],
   orang_tua: [
-    'id', 'nama_lengkap', 'nik', 'nomor_kontak', 'alamat', 'terjadi_pada',
+    'id', 'nama_lengkap', 'nik', 'nomor_kontak', 'alamat', 'rt_rw', 'terjadi_pada',
   ],
   balita_orang_tua: [
     'id', 'balita_id', 'orang_tua_id', 'hubungan', 'kontak_utama', 'terjadi_pada',
   ],
   kunjungan: [
     'id', 'balita_id', 'posyandu_id', 'kader_id', 'tanggal_kunjungan',
-    'usia_bulan', 'status_kehadiran', 'catatan', 'terjadi_pada',
+    'usia_bulan', 'status_kehadiran', 'catatan', 'kpsp', 'kelas_ibu_balita',
+    'mbg', 'terjadi_pada',
   ],
   pengukuran: [
     'id', 'kunjungan_id', 'berat_kg', 'tinggi_cm', 'lingkar_kepala_cm',
-    'cara_ukur_tinggi', 'z_berat_umur', 'z_tinggi_umur', 'z_berat_tinggi',
-    'sumber_z', 'terjadi_pada',
+    'lingkar_lengan_atas_cm', 'cara_ukur_tinggi', 'terjadi_pada',
   ],
   tindak_lanjut: [
     'id', 'kunjungan_id', 'petugas_id', 'jenis', 'isi',
@@ -61,7 +61,11 @@ const KOLOM_SERVER = new Set([
 // dan hasil hitung status gizi tercatat di nilai_baru.
 const KOLOM_TEROTORISASI = {
   kunjungan: ['divalidasi_oleh', 'divalidasi_pada', 'terjadi_pada'],
-  pengukuran: ['status_gizi', 'sumber_status', 'persen_median'],
+  pengukuran: [
+    'status_gizi', 'sumber_status', 'persen_median',
+    'z_berat_umur', 'z_tinggi_umur', 'z_berat_tinggi',
+    'status_bb_u', 'status_tb_u', 'status_bb_tb', 'naik_berat_badan', 'sumber_z',
+  ],
 }
 
 /** Batasi ke kolom yang dikenal tabel ini. Kunci asing dibuang diam-diam. */

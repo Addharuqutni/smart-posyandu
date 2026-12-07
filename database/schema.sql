@@ -136,6 +136,9 @@ CREATE TABLE IF NOT EXISTS kunjungan (
     status_kehadiran    TEXT        NOT NULL DEFAULT 'hadir'
                                     CHECK (status_kehadiran IN ('hadir', 'tidak_hadir', 'dirujuk')),
     catatan             TEXT,
+    kpsp                TEXT        CHECK (kpsp IS NULL OR kpsp IN ('sesuai', 'meragukan', 'penyimpangan')),
+    kelas_ibu_balita    BOOLEAN,
+    mbg                 BOOLEAN,                -- Makan Bergizi Gratis
     divalidasi_oleh     UUID        REFERENCES pengguna(id),   -- NULL = belum divalidasi
     divalidasi_pada     TIMESTAMPTZ,
     terjadi_pada    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -152,11 +155,16 @@ CREATE TABLE IF NOT EXISTS pengukuran (
     berat_kg                NUMERIC(4, 2) NOT NULL,
     tinggi_cm               NUMERIC(4, 1),
     lingkar_kepala_cm       NUMERIC(4, 1),
+    lingkar_lengan_atas_cm  NUMERIC(4, 1),      -- LiLA, 8-30 cm
     cara_ukur_tinggi        TEXT        CHECK (cara_ukur_tinggi IN ('terlentang', 'berdiri')),
     z_berat_umur            NUMERIC(4, 2),      -- dihitung server
     z_tinggi_umur           NUMERIC(4, 2),
     z_berat_tinggi          NUMERIC(4, 2),
-    status_gizi             TEXT,
+    status_gizi             TEXT,               -- lama: persen median BB/U
+    status_bb_u             TEXT,               -- e-PPGBM: normal/kurang/sangat_kurang/risiko_lebih
+    status_tb_u             TEXT,               -- normal/pendek/sangat_pendek
+    status_bb_tb             TEXT,               -- gizi_baik/gizi_kurang/.../obesitas/outlier
+    naik_berat_badan        TEXT,               -- T/N/B
     sumber_z                TEXT,               -- acuan: 'WHO 2006' / 'Kemenkes'
     sumber_status           TEXT,               -- acuan persen median yang dipakai
     terjadi_pada    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -244,9 +252,15 @@ CREATE TABLE IF NOT EXISTS uji_cadangan (
 -- Hampir semua layar dimulai dari daftar balita aktif di satu Posyandu
 CREATE INDEX IF NOT EXISTS idx_balita_posyandu_aktif      ON balita (posyandu_id, aktif)
     WHERE dihapus_pada IS NULL;
+CREATE INDEX IF NOT EXISTS idx_balita_tanggal_lahir       ON balita (tanggal_lahir)
+    WHERE dihapus_pada IS NULL;
+CREATE INDEX IF NOT EXISTS idx_balita_nama                ON balita (nama_lengkap)
+    WHERE dihapus_pada IS NULL;
 
--- Riwayat pertumbuhan balita
+-- Riwayat pertumbuhan balita & rekap bulanan se-desa
 CREATE INDEX IF NOT EXISTS idx_kunjungan_balita_tanggal   ON kunjungan (balita_id, tanggal_kunjungan DESC)
+    WHERE dihapus_pada IS NULL;
+CREATE INDEX IF NOT EXISTS idx_kunjungan_tanggal          ON kunjungan (tanggal_kunjungan DESC)
     WHERE dihapus_pada IS NULL;
 
 -- Antrean validasi petugas kesehatan

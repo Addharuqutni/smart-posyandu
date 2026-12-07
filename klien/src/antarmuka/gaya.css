@@ -930,7 +930,6 @@ dialog::backdrop {
        awal (opacity 0) sampai durasi 0.01ms habis. */
     .masuk,
     .masuk-pudar,
-    .masuk-baris,
     .animate-pudar,
     .animate-panel,
     .latar-gerak::after,
@@ -1257,6 +1256,7 @@ dialog::backdrop {
   }
 
   .lencana-gizi.gizi_baik,
+  .lencana-gizi.normal,
   .lencana-gizi.valid,
   .lencana.aktif,
   .lencana-status.aktif {
@@ -1266,17 +1266,30 @@ dialog::backdrop {
   }
 
   .lencana-gizi.gizi_kurang,
-  .lencana.usia-perlu-diperbaiki {
+  .lencana-gizi.kurang,
+  .lencana-gizi.pendek,
+  .lencana-gizi.risiko_gizi_lebih {
     background: var(--color-kuning-100);
     border-color: var(--color-kuning-100);
     color: var(--color-kuning-800);
   }
 
   .lencana-gizi.gizi_buruk,
-  .lencana-gizi.gizi_buruk_berat {
+  .lencana-gizi.gizi_buruk_berat,
+  .lencana-gizi.sangat_kurang,
+  .lencana-gizi.sangat_pendek,
+  .lencana-gizi.obesitas {
     background: var(--color-merah-100);
     border-color: var(--color-merah-100);
     color: var(--color-merah-800);
+  }
+
+  /* Kelebihan berat bukan kekurangan: warna amber, bukan hijau/merah. */
+  .lencana-gizi.risiko_lebih,
+  .lencana-gizi.gizi_lebih {
+    background: var(--color-aksen-amber-tint);
+    border-color: var(--color-aksen-amber-ink);
+    color: var(--color-aksen-amber-ink);
   }
 
   .lencana-gizi.menunggu,
@@ -1473,30 +1486,65 @@ dialog::backdrop {
     white-space: nowrap;
   }
 
-  /* Lebar kolom proporsional pada tabel balita (total 100%). */
+  /* Lebar kolom proporsional pada tabel balita: kolom 2–6 mengikuti lebar isi
+     tanpa patah baris, kolom 1 (Nama + Wali) mendapat sisa ruang. */
   .tabel-balita th:nth-child(1),
   .tabel-balita td:nth-child(1) {
-    width: 36%;
+    width: auto;
+    min-width: 12rem;
   }
 
   .tabel-balita th:nth-child(2),
-  .tabel-balita td:nth-child(2) {
-    width: 20%;
-  }
-
+  .tabel-balita td:nth-child(2),
   .tabel-balita th:nth-child(3),
-  .tabel-balita td:nth-child(3) {
-    width: 16%;
-  }
-
+  .tabel-balita td:nth-child(3),
   .tabel-balita th:nth-child(4),
-  .tabel-balita td:nth-child(4) {
-    width: 12%;
+  .tabel-balita td:nth-child(4),
+  .tabel-balita th:nth-child(5),
+  .tabel-balita td:nth-child(5),
+  .tabel-balita th:nth-child(6),
+  .tabel-balita td:nth-child(6) {
+    width: 1%;
+    white-space: nowrap;
   }
 
-  .tabel-balita th:nth-child(5),
-  .tabel-balita td:nth-child(5) {
-    width: 16%;
+  .tabel-balita th:nth-child(6),
+  .tabel-balita td:nth-child(6) {
+    text-align: right;
+  }
+
+  .tabel-balita .sel-aksi button,
+  .tabel-konten .sel-aksi button {
+    min-height: 36px;
+    padding: 0.35rem 0.7rem;
+    font-size: var(--text-padat);
+  }
+
+  /* Tabel konten publik: kolom Judul & rincian mendapat sisa ruang,
+     kolom metadata tetap rapi, kolom Status & Aksi tidak patah baris. */
+  .tabel-konten th:first-child,
+  .tabel-konten td:first-child {
+    width: auto;
+    min-width: 14rem;
+  }
+
+  .tabel-konten td {
+    vertical-align: top;
+  }
+
+  .tabel-konten .kolom-meta {
+    min-width: 7.5rem;
+    max-width: 13rem;
+  }
+
+  .tabel-konten .kolom-status,
+  .tabel-konten .sel-aksi {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .tabel-konten th.kolom-aksi,
+  .tabel-konten td.sel-aksi {
     text-align: right;
   }
 
@@ -1584,11 +1632,6 @@ dialog::backdrop {
     font-weight: 700;
   }
 
-  .kartu-warnai {
-    background: var(--color-biru-50);
-    border-color: var(--color-biru-100);
-  }
-
   /* Pita: satu per layar, untuk hal yang harus dibaca lebih dulu. */
   .pita {
     border-radius: var(--radius-sedang);
@@ -1613,9 +1656,10 @@ dialog::backdrop {
     color: var(--color-biru-900);
   }
 
-  .kartu-tanpa-garis {
-    border-color: transparent;
-    box-shadow: none;
+  /* Lewati layout/paint bagian di bawah lipatan sampai mendekati layar. */
+  .bagian-tunda {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
   }
 
   /* ---------- Kerangka pemuatan ---------- */
@@ -1643,24 +1687,13 @@ dialog::backdrop {
     animation: pudar 180ms var(--ease-ui) both;
   }
 
-  /* Baris daftar dan kartu hasil pencarian: masuk sekali, bukan tiap ketikan.
-     `backwards` saja supaya elemen tidak dikunci di posisi akhir animasi dan
-     hover/shadow tetap bisa menimpanya. */
-  .masuk-baris {
-    animation: pudar 160ms var(--ease-ui) backwards;
-  }
-
-  /* Delay bertingkat maksimal tiga langkah: lebih dari itu terasa lambat. */
+  /* Delay bertingkat maksimal dua langkah: lebih dari itu terasa lambat. */
   .masuk-1 {
     animation-delay: 60ms;
   }
 
   .masuk-2 {
     animation-delay: 110ms;
-  }
-
-  .masuk-3 {
-    animation-delay: 160ms;
   }
 
   /* ---------- Muncul saat digulir ----------
@@ -1711,22 +1744,10 @@ dialog::backdrop {
     pointer-events: none;
   }
 
-  /* ponytail: parallax utama via scroll-driven CSS; [data-parallax] digerakkan
-     JS (fallback) bila browser belum dukung. Upgrade ke IntersectionObserver
-     bila nanti ada elemen parallax per-bagian, bukan hanya hero. */
-  .parallax-latar {
-    will-change: transform;
-  }
-
   @supports (animation-timeline: scroll()) {
     @media (prefers-reduced-motion: no-preference) {
       .parallax-latar {
         animation: parallax-geser linear both;
-        animation-timeline: scroll(root);
-        animation-range: entry 0% exit 100%;
-      }
-      .parallax-lambat {
-        animation: parallax-lambat-geser linear both;
         animation-timeline: scroll(root);
         animation-range: entry 0% exit 100%;
       }
@@ -1739,15 +1760,6 @@ dialog::backdrop {
     }
     to {
       transform: translateY(70px);
-    }
-  }
-
-  @keyframes parallax-lambat-geser {
-    from {
-      transform: translateY(0);
-    }
-    to {
-      transform: translateY(-40px);
     }
   }
 
@@ -1765,7 +1777,6 @@ dialog::backdrop {
     display: flex;
     width: max-content;
     animation: jalan-horizontal 60s linear infinite;
-    will-change: transform;
   }
 
   .pita-jalan:hover,
@@ -1777,7 +1788,6 @@ dialog::backdrop {
     position: absolute;
     border-radius: 9999px;
     animation: apung 14s var(--ease-ui) infinite alternate;
-    will-change: transform;
   }
 
   .latar-gerak::after {
@@ -1886,7 +1896,16 @@ dialog::backdrop {
   .tabel-kartu th,
   .tabel-kartu td {
     width: auto !important;
-    text-align: left;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: normal !important;
+    text-align: left !important;
+  }
+
+  .tabel-balita .sel-aksi button,
+  .tabel-konten .sel-aksi button {
+    min-height: 44px;
+    padding: 0.45rem 0.85rem;
   }
 
   /* Label kolom tampil sebagai teks kecil di atas nilainya. */

@@ -33,11 +33,12 @@ export class GagalJaringan extends Error {
 
 /** Server menjawab, tetapi menolak. `status` dan `rincian` dipakai layar. */
 export class KesalahanApi extends Error {
-  constructor(status, rincian) {
+  constructor(status, rincian, data = null) {
     super(`Server menolak (${status})`)
     this.name = 'KesalahanApi'
     this.status = status
     this.rincian = rincian
+    this.data = data
   }
 }
 
@@ -65,8 +66,10 @@ function sesiHabis() {
  */
 async function galatDari(jawab, jalur = '') {
   let rincian = null
+  let data = null
   try {
     const isi = await jawab.json()
+    data = isi
     const detail = isi.detail ?? null
     // Server mengirim `detail` berupa teks, atau objek {detail, rincian}
     // untuk kasus yang perlu kalimat penjelas. Jangan biarkan bentuk objek
@@ -82,7 +85,7 @@ async function galatDari(jawab, jalur = '') {
   }
   const publik = jalur === '/masuk' || jalur.startsWith('/wali/')
   if (jawab.status === 401 && !publik) sesiHabis()
-  return new KesalahanApi(jawab.status, rincian)
+  return new KesalahanApi(jawab.status, rincian, data)
 }
 
 async function minta(jalur, { metode = 'GET', isi, kepala: tambahan } = {}) {
@@ -370,6 +373,44 @@ export async function unduhEkspor(bulan) {
     throw new GagalJaringan()
   }
   if (!jawab.ok) throw await galatDari(jawab, '/ekspor.csv')
+  return jawab.blob()
+}
+
+/**
+ * Unggah berkas e-PPGBM (XLSX/XLS/CSV). `pratinjau` hanya membaca dan
+ * mengembalikan ringkasan; tanpa itu baris langsung ditulis.
+ */
+export async function imporBerkas(berkas, { pratinjau = false } = {}) {
+  let jawab
+  try {
+    jawab = await fetch(`${AKAR}/impor?nama=${encodeURIComponent(berkas.name)}${pratinjau ? '&pratinjau=1' : ''}`, {
+      method: 'POST',
+      headers: { ...KEPALA_DASAR, 'Content-Type': 'application/octet-stream' },
+      credentials: 'include',
+      body: berkas,
+    })
+  } catch {
+    throw new GagalJaringan()
+  }
+  if (!jawab.ok) throw await galatDari(jawab, '/impor')
+  return jawab.json()
+}
+
+/**
+ * Unduh berkas contoh format impor e-PPGBM (.xlsx dengan lembar Panduan
+ * Pengisian atau .csv 28 kolom sesuai KETENGER NOV.xlsx).
+ */
+export async function unduhContohImpor(format = 'xlsx') {
+  let jawab
+  try {
+    jawab = await fetch(`${AKAR}/impor/contoh?format=${encodeURIComponent(format)}`, {
+      headers: KEPALA_DASAR,
+      credentials: 'include',
+    })
+  } catch {
+    throw new GagalJaringan()
+  }
+  if (!jawab.ok) throw await galatDari(jawab, '/impor/contoh')
   return jawab.blob()
 }
 

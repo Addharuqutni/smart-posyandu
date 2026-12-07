@@ -28,3 +28,11 @@ test('galat parser body tidak diteruskan apa adanya', () => {
   assert.match(app, /entity\.too\.large/)
   assert.match(app, /muatan_tidak_sah/)
 })
+
+test('periksa-produksi menolak kunci lemah, DATABASE_URL kosong, dan loopback di dist', () => {
+  const preflight = baca('server/src/bin/periksa-produksi.js')
+  assert.match(preflight, /kunciRahasia\.length < 32/)
+  assert.match(preflight, /!nilai\('DATABASE_URL'\)/)
+  assert.match(preflight, /http:\/\/127\.0\.0\.1:3000/)
+  assert.match(preflight, /http:\/\/localhost:3000/)
+})

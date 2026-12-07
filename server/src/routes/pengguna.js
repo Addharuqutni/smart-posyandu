@@ -7,6 +7,7 @@ const { hashSandi } = require('../domain/keamanan')
 
 const router = express.Router()
 const Admin = butuhPeran('admin_desa')
+const POLA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const NAMA_PERAN = {
   kader: 'Kader',
@@ -48,10 +49,16 @@ router.post('/pengguna', Admin, async (minta, balas) => {
         rincian: 'Akun kader wajib terikat pada satu Posyandu.',
       })
     }
+    if (!POLA_UUID.test(String(kandidat))) {
+      return balas.status(422).json({ detail: 'posyandu_tidak_sah' })
+    }
     const pos = await satu(`SELECT id FROM posyandu WHERE id = $1 AND dihapus_pada IS NULL`, [kandidat])
     if (!pos) return balas.status(422).json({ detail: 'posyandu_tidak_ditemukan' })
     posyanduId = pos.id
   } else if (peran === 'nakes' && posyandu_id) {
+    if (!POLA_UUID.test(String(posyandu_id))) {
+      return balas.status(422).json({ detail: 'posyandu_tidak_sah' })
+    }
     const pos = await satu(`SELECT id FROM posyandu WHERE id = $1 AND dihapus_pada IS NULL`, [posyandu_id])
     if (!pos) return balas.status(422).json({ detail: 'posyandu_tidak_ditemukan' })
     posyanduId = pos.id
@@ -92,6 +99,9 @@ router.post('/pengguna', Admin, async (minta, balas) => {
 })
 
 router.patch('/pengguna/:id', Admin, async (minta, balas) => {
+  if (!POLA_UUID.test(minta.params.id)) {
+    return balas.status(422).json({ detail: 'id_tidak_sah' })
+  }
   const { aktif, kata_sandi_baru, posyandu_id } = minta.body || {}
   const nilai = {}
   if (aktif !== undefined) nilai.aktif = Boolean(aktif)
@@ -107,6 +117,9 @@ router.patch('/pengguna/:id', Admin, async (minta, balas) => {
     if (posyandu_id === null || posyandu_id === '') {
       nilai.posyandu_id = null
     } else {
+      if (!POLA_UUID.test(String(posyandu_id))) {
+        return balas.status(422).json({ detail: 'posyandu_tidak_sah' })
+      }
       const pos = await satu(`SELECT id FROM posyandu WHERE id = $1 AND dihapus_pada IS NULL`, [posyandu_id])
       if (!pos) return balas.status(422).json({ detail: 'posyandu_tidak_ditemukan' })
       nilai.posyandu_id = pos.id

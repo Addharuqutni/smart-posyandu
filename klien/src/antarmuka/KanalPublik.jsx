@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { daftarKontenPublik, daftarPosyanduPublik } from '../jaringan/api.js'
 import {
   blokTanggal,
@@ -85,6 +85,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
   const [memuat, setMemuat] = useState(true)
   const [galat, setGalat] = useState(null)
   const [percobaan, setPercobaan] = useState(0)
+  const [semuaEdukasi, setSemuaEdukasi] = useState(false)
 
   useEffect(() => {
     let hidup = true
@@ -130,34 +131,46 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
     }
   }, [])
 
-  const adaKonten = (jenis) => daftarKonten.some((k) => k.jenis === jenis)
-  const pengumuman = daftarKonten.filter((k) => k.jenis === 'pengumuman')
-  const layanan = adaKonten('layanan')
-    ? daftarKonten.filter((k) => k.jenis === 'layanan').map((k) => ({
-        // Ikon dipilih dari kata kunci judul; dulu semua kartu memakai centang
-        // sehingga lima kotak tampak identik dan tidak terbaca sebagai lima
-        // layanan berbeda. Kata kunci tak cocok jatuh ke centang.
-        ikon: IKON_LAYANAN.find(([pola]) => pola.test(k.judul))?.[1] ?? 'centang',
-        judul: k.judul,
-        deskripsi: k.isi,
-      }))
-    : LAYANAN_POSYANDU
-  const edukasi = adaKonten('edukasi')
-    ? daftarKonten.filter((k) => k.jenis === 'edukasi').map((k) => ({
-        kategori: k.kategori || 'Kesehatan',
-        judul: k.judul,
-        ringkasan: k.sumber_url ? `${k.isi.slice(0, 240).trimEnd()}…` : k.isi,
-        tautan: k.sumber_url || null,
-        bacaan: !k.sumber_url && k.tanggal
-          ? `Catatan: ${formatRentang(k.tanggal)}`
-          : k.sumber_url ? null : 'Konsultasikan lebih lanjut dengan Bidan Desa atau kader posyandu.',
-      }))
-    : EDUKASI_KESEHATAN
-
   const hariIni = tanggalHariIni()
-  const jadwalTerdekat = jadwalMendatang(daftarKonten, hariIni).slice(0, 3)
-  const jadwalPerPos = jadwalPerPosyandu(daftarKonten, hariIni)
-  const namaDesa = daftarPos.find((p) => p.desa)?.desa ?? null
+  const { pengumuman, layanan, edukasi, jadwalTerdekat, jadwalPerPos } = useMemo(() => {
+    const peng = []
+    const layMentah = []
+    const eduMentah = []
+    for (const k of daftarKonten) {
+      if (k.jenis === 'pengumuman') peng.push(k)
+      else if (k.jenis === 'layanan') layMentah.push(k)
+      else if (k.jenis === 'edukasi') eduMentah.push(k)
+    }
+    const lay = layMentah.length
+      ? layMentah.map((k) => ({
+          id: k.id,
+          ikon: IKON_LAYANAN.find(([pola]) => pola.test(k.judul))?.[1] ?? 'centang',
+          judul: k.judul,
+          deskripsi: k.isi,
+        }))
+      : LAYANAN_POSYANDU
+    const edu = eduMentah.length
+      ? eduMentah.map((k) => ({
+          id: k.id,
+          kategori: k.kategori || 'Kesehatan',
+          judul: k.judul,
+          ringkasan: k.sumber_url ? `${k.isi.slice(0, 240).trimEnd()}…` : k.isi,
+          tautan: k.sumber_url || null,
+          bacaan: !k.sumber_url && k.tanggal
+            ? `Catatan: ${formatRentang(k.tanggal)}`
+            : k.sumber_url ? null : 'Konsultasikan lebih lanjut dengan Bidan Desa atau kader posyandu.',
+        }))
+      : EDUKASI_KESEHATAN
+    return {
+      pengumuman: peng,
+      layanan: lay,
+      edukasi: edu,
+      jadwalTerdekat: jadwalMendatang(daftarKonten, hariIni).slice(0, 3),
+      jadwalPerPos: jadwalPerPosyandu(daftarKonten, hariIni),
+    }
+  }, [daftarKonten, hariIni])
+  const namaDesa = useMemo(() => daftarPos.find((p) => p.desa)?.desa ?? null, [daftarPos])
+  const edukasiTampil = semuaEdukasi ? edukasi : edukasi.slice(0, 6)
 
   return (
     <div className="editorial kanal-publik min-h-dvh bg-latar text-teks font-sans antialiased selection:bg-emas/30 selection:text-hijau-tua">
@@ -505,7 +518,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
           id="jadwal"
           aria-labelledby="judul-jadwal"
           aria-busy={memuat}
-          className="muncul relative border-b border-hijau-gelap bg-hijau-800 bg-[radial-gradient(44rem_26rem_at_96%_104%,rgb(20_184_166_/_0.16),transparent_64%)] py-14 text-white max-sempit:py-10"
+          className="muncul bagian-tunda relative border-b border-hijau-gelap bg-hijau-800 bg-[radial-gradient(44rem_26rem_at_96%_104%,rgb(20_184_166_/_0.16),transparent_64%)] py-14 text-white max-sempit:py-10"
         >
           <div className="mx-auto max-w-lebar px-6 max-sempit:px-4">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
@@ -607,7 +620,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
         <section
           id="layanan"
           aria-labelledby="judul-layanan"
-          className="muncul border-b border-garis bg-latar py-14 max-sempit:py-10"
+          className="muncul bagian-tunda border-b border-garis bg-latar py-14 max-sempit:py-10"
         >
           <div className="mx-auto max-w-lebar px-6 max-sempit:px-4">
             <div className="mb-8 text-center sm:mb-10">
@@ -648,7 +661,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
         <section
           id="edukasi"
           aria-labelledby="judul-edukasi"
-          className="muncul border-b border-garis bg-kartu py-14 max-sempit:py-10"
+          className="muncul bagian-tunda border-b border-garis bg-kartu py-14 max-sempit:py-10"
         >
           <div className="mx-auto max-w-lebar px-6 max-sempit:px-4">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
@@ -667,8 +680,9 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
                 Belum ada modul edukasi yang tayang.
               </div>
             ) : (
+              <>
               <div className="grid gap-5 md:grid-cols-3">
-                {edukasi.map((edu) => (
+                {edukasiTampil.map((edu) => (
                   <article
                     key={edu.id ?? edu.judul}
                     className="flex flex-col justify-between rounded-sedang border border-garis-kuat/70 bg-kartu p-5 shadow-kontrol-naik transition-all duration-180 ease-ui hover:-translate-y-0.5 hover:border-emas/50 hover:shadow-naik"
@@ -711,6 +725,18 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
                   </article>
                 ))}
               </div>
+              {edukasi.length > 6 && (
+                <div className="mt-6 flex justify-center">
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-kecil border border-garis-kuat bg-kartu px-5 py-2 text-padat font-bold text-[var(--teks-aksen)] transition-colors hover:border-hijau-desa/50 hover:bg-latar"
+                    onClick={() => setSemuaEdukasi((b) => !b)}
+                  >
+                    {semuaEdukasi ? 'Tampilkan lebih ringkas' : `Lihat semua ${edukasi.length} modul edukasi`}
+                  </button>
+                </div>
+              )}
+              </>
             )}
           </div>
         </section>
@@ -719,7 +745,7 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
         <section
           id="alur"
           aria-labelledby="judul-kontak"
-          className="muncul border-b border-garis bg-latar py-14 max-sempit:py-10"
+          className="muncul bagian-tunda border-b border-garis bg-latar py-14 max-sempit:py-10"
         >
           <div className="mx-auto max-w-lebar px-6 max-sempit:px-4">
             <div className="relative overflow-hidden rounded-besar border border-hijau-gelap/40 bg-[linear-gradient(118deg,var(--color-hijau-gelap)_0%,#0c3b31_62%,#0e463b_100%)] p-6 text-white shadow-naik sm:p-10">

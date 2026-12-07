@@ -15,6 +15,7 @@
     "migrasi": "cd server && npm run migrate",
     "demo": "cd server && npm run demo",
     "demo:hapus": "cd server && npm run demo:hapus",
+    "impor:eppgbm": "cd server && npm run impor:eppgbm --",
     "siapkan": "cd klien && npm install && cd ../server && npm install",
     "pratinjau": "cd klien && npm run pratinjau -- --host 127.0.0.1",
     "cadangan": "cd server && npm run cadangan",

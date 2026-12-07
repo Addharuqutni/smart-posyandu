@@ -131,9 +131,14 @@ export default function Aplikasi() {
     return hasil
   }, [sesi, perbaruiAntrean])
 
-  // Tamu tidak punya IndexedDB yang perlu dibuka; baru petugas yang masuk.
+  const peranAktif = sesi?.pengguna?.peran
+  const pakaiSinkronLokal = peranAktif === 'kader'
+
+  // Hanya kader yang memakai IndexedDB & sinkron luring. Admin desa dan nakes
+  // bekerja langsung ke API server sehingga tidak perlu mengunduh Dexie (100 KB)
+  // atau menarik seluruh data desa ke IndexedDB setiap 60 detik.
   useEffect(() => {
-    if (!sesi) return
+    if (!sesi || !pakaiSinkronLokal) return
     let hidup = true
     muatDb().then(({ db }) =>
       db.penyiapan.get(KUNCI_SIAP).then((baris) => {
@@ -143,7 +148,7 @@ export default function Aplikasi() {
     return () => {
       hidup = false
     }
-  }, [sesi])
+  }, [sesi, pakaiSinkronLokal])
 
   // Cookie adalah bukti masuk yang sah. Periksa sekali saat dibuka dan setiap
   // kali jaringan kembali: bila server bilang tidak sah (kedaluwarsa, dicabut,
@@ -198,6 +203,18 @@ export default function Aplikasi() {
 
   useEffect(() => {
     if (!sesi) return
+    if (!pakaiSinkronLokal) {
+      // Admin & nakes cukup memantau status koneksi browser tanpa polling /sinkron.
+      const setStatusJaringan = () =>
+        setSinkron((lama) => ({ ...lama, luring: !navigator.onLine, mengirim: false }))
+      setStatusJaringan()
+      window.addEventListener('online', setStatusJaringan)
+      window.addEventListener('offline', setStatusJaringan)
+      return () => {
+        window.removeEventListener('online', setStatusJaringan)
+        window.removeEventListener('offline', setStatusJaringan)
+      }
+    }
     let hidup = true
     let berjalan = false
     let timer
@@ -227,7 +244,7 @@ export default function Aplikasi() {
       clearTimeout(timer)
       window.removeEventListener('online', daring)
     }
-  }, [sesi, jalankan, perbaruiAntrean])
+  }, [sesi, pakaiSinkronLokal, jalankan, perbaruiAntrean])
 
   // Satu-satunya jalan berpindah layar: History API pushState/replaceState.
   // Muatan layar (mis. objek balita) disimpan di history.state supaya selamat
@@ -379,10 +396,14 @@ export default function Aplikasi() {
         balita={layar.balita}
         versiData={versiData}
         kembali={() => pindah({ nama: peran === 'admin_desa' ? 'balita' : 'beranda' })}
-        setelahUbah={async () => {
-          await perbaruiAntrean(sesi.pengguna.id)
-          jalankan()
-        }}
+        setelahUbah={
+          kader
+            ? async () => {
+                await perbaruiAntrean(sesi.pengguna.id)
+                jalankan()
+              }
+            : undefined
+        }
       />
     )
   } else if (layar.nama === 'baru') {

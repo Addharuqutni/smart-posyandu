@@ -7,6 +7,7 @@ const express = require('express')
 const { satu, banyak, transaksi } = require('../db/pool')
 const { butuhLogin, butuhPeran } = require('../middleware/auth')
 const { catatAudit } = require('../domain/repositori')
+const cachePublik = require('../domain/cache-publik')
 
 const router = express.Router()
 const Admin = butuhPeran('admin_desa')
@@ -45,13 +46,17 @@ function muatanSah(badan, wajib) {
 
 // Endpoint publik: jadwal posyandu desa, tanpa perlu login.
 router.get('/posyandu/publik', async (_minta, balas) => {
-  const baris = await banyak(
-    `SELECT id, nama, dusun, desa, kecamatan, kabupaten, aktif
-     FROM posyandu
-     WHERE dihapus_pada IS NULL AND aktif = TRUE
-     ORDER BY nama`,
-  )
-  balas.json({ posyandu: baris })
+  const muatan = await cachePublik.ambil('posyandu:publik', async () => {
+    const baris = await banyak(
+      `SELECT id, nama, dusun, desa, kecamatan, kabupaten, aktif
+       FROM posyandu
+       WHERE dihapus_pada IS NULL AND aktif = TRUE
+       ORDER BY nama`,
+    )
+    return { posyandu: baris }
+  })
+  balas.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120')
+  balas.json(muatan)
 })
 router.get('/posyandu/semua', Admin, async (minta, balas) => {
   const baris = await banyak(
@@ -75,6 +80,7 @@ router.get('/posyandu/:id', butuhLogin, async (minta, balas) => {
     [minta.params.id],
   )
   if (!baris) return balas.status(404).json({ detail: 'posyandu_tidak_ditemukan' })
+  cachePublik.kosongkan('posyandu:')
   balas.json(baris)
 })
 
@@ -95,6 +101,7 @@ router.post('/posyandu', Admin, async (minta, balas) => {
     await catatAudit(klien, 'posyandu', rows[0].id, 'buat', null, rows[0])
     return rows[0]
   })
+  cachePublik.kosongkan('posyandu:')
   balas.status(201).json(baris)
 })
 
@@ -124,6 +131,7 @@ router.patch('/posyandu/:id', Admin, async (minta, balas) => {
     return rows[0]
   })
   if (!baris) return balas.status(404).json({ detail: 'posyandu_tidak_ditemukan' })
+  cachePublik.kosongkan('posyandu:')
   balas.json(baris)
 })
 
@@ -182,6 +190,7 @@ router.delete('/posyandu/:id', Admin, async (minta, balas) => {
     return true
   })
   if (!berhasil) return balas.status(404).json({ detail: 'posyandu_tidak_ditemukan' })
+  cachePublik.kosongkan('posyandu:')
   balas.status(204).send()
 })
 

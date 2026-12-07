@@ -1,25 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
-import {
-  Chart,
-  CategoryScale,
-  Filler,
-  LineController,
-  LineElement,
-  LinearScale,
-  PointElement,
-  Tooltip,
-} from 'chart.js'
-import { db } from '../penyimpanan/db.js'
-import { ubahPengukuran } from '../penyimpanan/kunjungan.js'
-import { labelStatus, kelasStatus, RENTANG } from '../logika/rentang.js'
+import { useEffect, useState } from 'react'
+import { labelUkur, kelasUkur, LABEL, RENTANG, periksaRentang } from '../logika/rentang.js'
 import { rapikanDesimal } from '../logika/angka'
-import { waliBalita } from '../penyimpanan/balita.js'
-import { usiaBulan, tanggalHariIni } from '../logika/waktu.js'
+import { usiaBulan, tanggalHariIni, sekarangIso } from '../logika/waktu.js'
 import { inisial } from '../logika/nama.js'
 import Ikon from './Ikon.jsx'
 import Bantuan from './Bantuan.jsx'
 import { BarisPetak, Kosong, Petak, Layar } from './Bersama.jsx'
-import { detailBalita, detailPosyandu, kunjunganBalita } from '../jaringan/api.js'
+import { detailBalita, detailPosyandu, kirimSinkron, kunjunganBalita } from '../jaringan/api.js'
+
+// Impor dinamis agar Admin Desa tidak mengunduh Dexie (~100 KB) saat membuka riwayat.
+const muatDb = () => import('../penyimpanan/db.js')
+const muatKunjunganLokal = () => import('../penyimpanan/kunjungan.js')
+const muatBalitaLokal = () => import('../penyimpanan/balita.js')
+
+// Detail Posyandu jarang berubah selama satu sesi kerja; simpan di memori.
+const cachePosyandu = new Map()
+async function ambilPosyandu(id) {
+  if (!id) return null
+  if (cachePosyandu.has(id)) return cachePosyandu.get(id)
+  const hasil = await detailPosyandu(id)
+  if (hasil) cachePosyandu.set(id, hasil)
+  return hasil
+}
 
 const NAMA_BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -30,6 +32,26 @@ function tanggalPendek(iso) {
   if (!iso) return '-'
   const [tahun, bulan, hari] = iso.split('-')
   return `${Number(hari)}/${Number(bulan)}/${tahun}`
+}
+
+const LABEL_KPSP = {
+  sesuai: 'Sesuai',
+  meragukan: 'Meragukan',
+  penyimpangan: 'Penyimpangan',
+}
+
+function teksKpsp(nilai) {
+  return LABEL_KPSP[nilai] ?? '-'
+}
+
+function teksYaTidak(nilai) {
+  if (nilai === true) return 'Ya'
+  if (nilai === false) return 'Tidak'
+  return '-'
+}
+
+function adaPemeriksaan(k) {
+  return Boolean(k.kpsp) || k.kelas_ibu_balita != null || k.mbg != null
 }
 
 function tanggalLengkap(iso) {
@@ -47,12 +69,165 @@ export function teksWali(wali, namaIbuKandung) {
   return namaIbuKandung ? `${namaIbuKandung} (ibu kandung)` : 'Wali belum tercatat'
 }
 
-Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip)
+/**
+ * Grafik garis berat badan berbasis SVG murni (tanpa Chart.js, menghemat ~150 KB).
+ * Menampilkan grid sumbu Y (kg), label tanggal otomatis agar tidak bertumpuk,
+ * area isi lembut, serta pratinjau interaktif saat disentuh/diarahkan.
+ */
+function GrafikBeratRiwayat({ data }) {
+  const [aktif, setAktif] = useState(null)
+  const n = data.length
+  if (n < 2) return null
+
+  const nilai = data.map((b) => Number(b.pengukuran.berat_kg))
+  const mentahMin = Math.min(...nilai)
+  const mentahMaks = Math.max(...nilai)
+  const rentang = mentahMaks - mentahMin
+  const pad = rentang < 0.5 ? 0.5 : rentang * 0.15
+  const yMin = Math.max(0, Math.floor((mentahMin - pad) * 2) / 2)
+  const yMaks = Math.ceil((mentahMaks + pad) * 2) / 2
+  const ySpan = Math.max(yMaks - yMin, 1)
+
+  const W = 640
+  const H = 205
+  const kiri = 42
+  const kanan = 16
+  const atas = 16
+  const bawah = 30
+  const lebarPlot = W - kiri - kanan
+  const tinggiPlot = H - atas - bawah
+
+  const titik = data.map((b, i) => {
+    const x = kiri + (i * lebarPlot) / (n - 1)
+    const berat = Number(b.pengukuran.berat_kg)
+    const y = atas + ((yMaks - berat) / ySpan) * tinggiPlot
+    return { x, y, berat, tinggi: b.pengukuran.tinggi_cm, tanggal: b.tanggal_kunjungan }
+  })
+
+  const jalurGaris = titik.map((t, i) => `${i === 0 ? 'M' : 'L'}${t.x.toFixed(1)},${t.y.toFixed(1)}`).join(' ')
+  const dasarY = (atas + tinggiPlot).toFixed(1)
+  const jalurArea = `${jalurGaris} L${titik[n - 1].x.toFixed(1)},${dasarY} L${titik[0].x.toFixed(1)},${dasarY} Z`
+
+  const garisY = [0, 0.25, 0.5, 0.75, 1].map((p) => ({
+    nilai: Number((yMin + p * ySpan).toFixed(1)),
+    y: atas + (1 - p) * tinggiPlot,
+  }))
+
+  const langkahX = Math.max(1, Math.ceil(n / 6))
+  const labelX = titik.filter((_, i) => i === 0 || i === n - 1 || i % langkahX === 0)
+  const sorot = aktif != null ? titik[aktif] : titik[n - 1]
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-teks-samar">
+        <span>
+          {aktif != null ? 'Titik dipilih:' : 'Terakhir:'}{' '}
+          <strong className="font-semibold text-biru-950 tabular-nums">
+            {tanggalPendek(sorot.tanggal)} · {sorot.berat} kg
+            {sorot.tinggi != null ? ` · ${sorot.tinggi} cm` : ''}
+          </strong>
+        </span>
+        <span>Ketuk titik untuk melihat rincian</span>
+      </div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="h-[205px] w-full max-sempit:h-[168px]"
+        role="img"
+        aria-label={`Grafik berat badan dari ${nilai[0]} kg sampai ${nilai[n - 1]} kg`}
+        onMouseLeave={() => setAktif(null)}
+      >
+        <defs>
+          <linearGradient id="isi-grafik-berat" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#12538a" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#12538a" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+
+        {garisY.map((g, i) => (
+          <g key={i}>
+            <line
+              x1={kiri}
+              y1={g.y}
+              x2={W - kanan}
+              y2={g.y}
+              stroke="#d1dce6"
+              strokeWidth="1"
+              strokeDasharray={i === 0 ? undefined : '3 3'}
+            />
+            <text
+              x={kiri - 8}
+              y={g.y + 3.5}
+              textAnchor="end"
+              fill="#5b6e82"
+              fontSize="11"
+            >
+              {g.nilai}
+            </text>
+          </g>
+        ))}
+
+        <text x={kiri - 8} y={10} textAnchor="end" fill="#5b6e82" fontSize="10" fontWeight="600">
+          kg
+        </text>
+
+        <path d={jalurArea} fill="url(#isi-grafik-berat)" />
+        <path
+          d={jalurGaris}
+          fill="none"
+          stroke="#12538a"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {labelX.map((t, i) => (
+          <text
+            key={i}
+            x={t.x}
+            y={H - 8}
+            textAnchor={t === titik[0] ? 'start' : t === titik[n - 1] ? 'end' : 'middle'}
+            fill="#5b6e82"
+            fontSize="10.5"
+          >
+            {tanggalPendek(t.tanggal)}
+          </text>
+        ))}
+
+        {titik.map((t, i) => {
+          const terpilih = aktif === i
+          return (
+            <g
+              key={i}
+              tabIndex={0}
+              role="button"
+              aria-label={`${tanggalPendek(t.tanggal)}: ${t.berat} kg`}
+              onMouseEnter={() => setAktif(i)}
+              onFocus={() => setAktif(i)}
+              onClick={() => setAktif(i)}
+              style={{ cursor: 'pointer', outline: 'none' }}
+            >
+              <circle cx={t.x} cy={t.y} r="12" fill="transparent" />
+              <circle
+                cx={t.x}
+                cy={t.y}
+                r={terpilih ? 6 : 4}
+                fill={terpilih ? '#0f3d68' : '#12538a'}
+                stroke="#ffffff"
+                strokeWidth="2"
+              />
+            </g>
+          )
+        })}
+      </svg>
+    </div>
+  )
+}
 
 /** Riwayat ukur + grafik berat + sunting yang belum divalidasi (F-07, F-08). */
 export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, setelahUbah }) {
   // Admin desa membuka riwayat tanpa Dexie terisi, jadi data balita dan
-  // kunjungannya diambil dari server. Kader tetap memakai salinan lokal.
+  // kunjungannya diambil langsung dari server. Kader memakai salinan lokal.
+  const kader = sesi?.pengguna?.peran === 'kader'
   const [balita, setBalita] = useState(awal)
   const [baris, setBaris] = useState([])
   const [wali, setWali] = useState(awal.wali ?? [])
@@ -60,41 +235,61 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
   const [posyandu, setPosyandu] = useState(null)
   const [sunting, setSunting] = useState(null)
   const [galat, setGalat] = useState(null)
-  const kanvas = useRef(null)
-  const grafik = useRef(null)
 
   async function muat() {
     let kunjungan = []
     let lokal = []
-    try {
-      kunjungan = await db.kunjungan
-        .where('balita_id')
-        .equals(balita.id)
-        .filter((k) => !k.dihapus_pada)
-        .toArray()
-      lokal = await waliBalita(balita.id)
-    } catch {
-      // Dexie kosong/tak tersedia (admin desa tidak menyinkronkan data lokal).
-      // Bukan berarti "belum ada kunjungan"; server di bawah yang menjawab.
+    if (kader) {
+      try {
+        const [{ db }, { waliBalita }] = await Promise.all([muatDb(), muatBalitaLokal()])
+        ;[kunjungan, lokal] = await Promise.all([
+          db.kunjungan
+            .where('balita_id')
+            .equals(balita.id)
+            .filter((k) => !k.dihapus_pada)
+            .toArray(),
+          waliBalita(balita.id),
+        ])
+      } catch {
+        // Dexie tak tersedia; lanjutkan membaca dari server di bawah.
+      }
     }
 
     let lengkap = []
-    for (const k of kunjungan.sort((a, b) =>
-      a.tanggal_kunjungan.localeCompare(b.tanggal_kunjungan))) {
-      const ukur = await db.pengukuran.where('kunjungan_id').equals(k.id).first()
-      // Kunjungan tanpa ukur (tidak hadir) tetap tampil di riwayat.
-      lengkap.push({ ...k, pengukuran: ukur && !ukur.dihapus_pada ? ukur : null })
+    if (kunjungan.length > 0) {
+      const { db } = await muatDb()
+      const urut = kunjungan.sort((a, b) => a.tanggal_kunjungan.localeCompare(b.tanggal_kunjungan))
+      const ukurSemua = await db.pengukuran
+        .where('kunjungan_id')
+        .anyOf(urut.map((k) => k.id))
+        .toArray()
+      const petaUkur = new Map(
+        ukurSemua.filter((u) => !u.dihapus_pada).map((u) => [u.kunjungan_id, u]),
+      )
+      lengkap = urut.map((k) => ({ ...k, pengukuran: petaUkur.get(k.id) ?? null }))
     }
 
     try {
-      const rinci = await detailBalita(balita.id)
+      const tugas = [
+        detailBalita(balita.id),
+        lengkap.length ? Promise.resolve(null) : kunjunganBalita(balita.id),
+        balita.posyandu_id ? ambilPosyandu(balita.posyandu_id).catch(() => null) : Promise.resolve(null),
+      ]
+      const [rinci, hasilKunjungan, posAwal] = await Promise.all(tugas)
       setBalita((lama) => ({ ...lama, ...rinci }))
       setWali(rinci.wali?.length ? rinci.wali : lokal.length ? lokal : balita.wali ?? [])
       setIbuKandung(rinci.nama_ibu_kandung ?? null)
-      setPosyandu(rinci.posyandu_id ? await detailPosyandu(rinci.posyandu_id) : null)
-      if (!lengkap.length) {
-        const hasil = await kunjunganBalita(balita.id)
-        lengkap = (hasil.kunjungan ?? []).map((k) => ({
+      if (rinci.posyandu_id && rinci.posyandu_id !== balita.posyandu_id) {
+        setPosyandu(await ambilPosyandu(rinci.posyandu_id).catch(() => null))
+      } else if (posAwal) {
+        setPosyandu(posAwal)
+      } else if (rinci.posyandu_id) {
+        setPosyandu(await ambilPosyandu(rinci.posyandu_id).catch(() => null))
+      } else {
+        setPosyandu(null)
+      }
+      if (!lengkap.length && hasilKunjungan) {
+        lengkap = (hasilKunjungan.kunjungan ?? []).map((k) => ({
           ...k,
           tanggal_kunjungan: String(k.tanggal_kunjungan).slice(0, 10),
         }))
@@ -103,7 +298,7 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
     } catch (salah) {
       if (salah?.status === 404) {
         setGalat('Balita tidak ditemukan. Mungkin sudah dihapus atau milik Posyandu lain.')
-      } else {
+      } else if (!lengkap.length) {
         setGalat('Riwayat belum bisa dimuat. Periksa koneksi lalu coba lagi.')
       }
     }
@@ -116,87 +311,56 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
     muat()
   }, [awal.id, versiData]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    const denganUkur = baris.filter((b) => b.pengukuran)
-    if (!kanvas.current || denganUkur.length === 0) return
-    grafik.current?.destroy()
-    grafik.current = new Chart(kanvas.current, {
-      type: 'line',
-      data: {
-        labels: denganUkur.map((b) => tanggalPendek(b.tanggal_kunjungan)),
-        datasets: [
-          {
-            label: 'Berat (kg)',
-            data: denganUkur.map((b) => Number(b.pengukuran.berat_kg)),
-            borderColor: '#12538a',
-            backgroundColor: 'rgba(18,83,138,0.12)',
-            borderWidth: 2.5,
-            tension: 0.3,
-            fill: true,
-            pointRadius: 4,
-            pointBackgroundColor: '#12538a',
-            pointBorderColor: '#ffffff',
-            pointBorderWidth: 2,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        // Animasi Chart.js memakai rAF terus-menerus selama transisi; di tablet
-        // kelas bawah itu terasa sebagai jeda. Grafik langsung tampil final.
-        animation: false,
-        interaction: { intersect: false, mode: 'index' },
-        scales: {
-          x: {
-            grid: { display: false },
-            ticks: { color: '#5b6e82', maxRotation: 0, autoSkipPadding: 12 },
-          },
-          y: {
-            beginAtZero: false,
-            title: { display: true, text: 'kg', color: '#5b6e82' },
-            grid: { color: '#d1dce6' },
-            ticks: { color: '#5b6e82' },
-          },
-        },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: '#0a192f',
-            padding: 10,
-            titleFont: { weight: '600' },
-            callbacks: {
-              label: (item) => ` ${item.parsed.y} kg`,
-            },
-          },
-        },
-      },
-    })
-    return () => {
-      grafik.current?.destroy()
-      grafik.current = null
-    }
-  }, [baris])
-
   async function simpanSunting(peristiwa) {
     peristiwa.preventDefault()
     setGalat(null)
     try {
-      await ubahPengukuran(
-        sunting.id,
-        {
-          berat_kg: sunting.berat_kg,
-          tinggi_cm: sunting.tinggi_cm,
-          lingkar_kepala_cm: sunting.lingkar_kepala_cm,
-        },
-        sesi.id_perangkat,
-        sesi.pengguna.id,
-      )
+      const nilaiBaru = {
+        berat_kg: sunting.berat_kg,
+        tinggi_cm: sunting.tinggi_cm,
+        lingkar_kepala_cm: sunting.lingkar_kepala_cm,
+        lingkar_lengan_atas_cm: sunting.lingkar_lengan_atas_cm,
+      }
+      if (kader) {
+        const { ubahPengukuran } = await muatKunjunganLokal()
+        await ubahPengukuran(sunting.id, nilaiBaru, sesi.id_perangkat, sesi.pengguna.id)
+      } else {
+        const bersih = {}
+        for (const kolom of ['berat_kg', 'tinggi_cm', 'lingkar_kepala_cm', 'lingkar_lengan_atas_cm']) {
+          bersih[kolom] = nilaiBaru[kolom] === '' || nilaiBaru[kolom] == null ? null : Number(nilaiBaru[kolom])
+        }
+        if (!bersih.berat_kg) throw new Error('Berat wajib diisi.')
+        const salahRentang = periksaRentang(bersih)
+        if (salahRentang.length) {
+          throw new Error(`${salahRentang.map((k) => LABEL[k]).join(', ')} di luar rentang wajar.`)
+        }
+        const kini = sekarangIso()
+        const hasil = await kirimSinkron({
+          id_perangkat: sesi.id_perangkat,
+          perubahan: [
+            {
+              nama_tabel: 'pengukuran',
+              id_baris: sunting.id,
+              aksi: 'ubah',
+              versi: (sunting.versi ?? 1) + 1,
+              muatan: {
+                id: sunting.id,
+                kunjungan_id: sunting.kunjungan_id,
+                ...bersih,
+                terjadi_pada: kini,
+              },
+            },
+          ],
+        })
+        if (hasil?.ditolak?.length) {
+          throw new Error(hasil.ditolak[0].alasan || 'Perubahan pengukuran ditolak server.')
+        }
+      }
       setSunting(null)
       await muat()
       setelahUbah?.()
     } catch (salah) {
-      setGalat(salah.message)
+      setGalat(salah.rincian ?? salah.message ?? 'Gagal menyimpan perubahan.')
     }
   }
 
@@ -207,9 +371,9 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
 
   const umur = usiaBulan(balita.tanggal_lahir, tanggalHariIni())
   const denganUkur = baris.filter((b) => b.pengukuran)
+  const denganPemeriksaan = baris.filter(adaPemeriksaan)
   const terakhir = denganUkur[denganUkur.length - 1]
-  const statusTerakhir = terakhir?.pengukuran.status_gizi ?? null
-  const sumberTerakhir = terakhir?.pengukuran.sumber_status ?? null
+  const ukurTerakhir = terakhir?.pengukuran ?? null
   const waliTeks = teksWali(wali, ibuKandung)
 
   return (
@@ -312,8 +476,8 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
           ikon="info"
           warna="slate"
           nilai={
-            <span className={`lencana-gizi w-fit ${kelasStatus(statusTerakhir, sumberTerakhir)}`}>
-              {labelStatus(statusTerakhir, sumberTerakhir) ?? 'Belum dinilai'}
+            <span className={`lencana-gizi w-fit ${kelasUkur(ukurTerakhir)}`}>
+              {labelUkur(ukurTerakhir) ?? 'Belum dinilai'}
             </span>
           }
           label="Keterangan gizi terakhir"
@@ -339,7 +503,7 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
       ) : (
         <>
           {denganUkur.length > 1 && (
-            <div className="kartu h-[280px] p-4 max-sempit:h-[230px]">
+            <div className="kartu p-4">
               <div className="kartu-judul">
                 <h2>Berat badan</h2>
                 <span className="text-padat text-teks-samar">
@@ -347,13 +511,7 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
                   {tanggalPendek(terakhir.tanggal_kunjungan)}
                 </span>
               </div>
-              <div className="relative h-[calc(100%_-_2.1rem)]">
-                <canvas
-                  ref={kanvas}
-                  aria-label="Grafik berat badan menurut tanggal kunjungan"
-                  role="img"
-                />
-              </div>
+              <GrafikBeratRiwayat data={denganUkur} />
             </div>
           )}
 
@@ -372,7 +530,8 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
                     <th>Tanggal</th>
                     <th>Berat</th>
                     <th>Tinggi</th>
-                    <th>Status</th>
+                    <th>LiLA</th>
+                    <th>Status BB/U</th>
                     <th aria-label="Tindakan" />
                   </tr>
                 </thead>
@@ -382,12 +541,13 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
                       <td>{tanggalPendek(b.tanggal_kunjungan)}</td>
                       <td>{b.pengukuran ? `${b.pengukuran.berat_kg} kg` : '-'}</td>
                       <td>{b.pengukuran ? `${b.pengukuran.tinggi_cm ?? '-'} cm` : '-'}</td>
+                      <td>{b.pengukuran ? `${b.pengukuran.lingkar_lengan_atas_cm ?? '-'} cm` : '-'}</td>
                       <td>
                         {!b.pengukuran ? (
                           <span className="lencana-gizi menunggu">Tidak hadir</span>
-                        ) : b.pengukuran.status_gizi ? (
-                          <span className={`lencana-gizi ${b.pengukuran.status_gizi}`}>
-                            {labelStatus(b.pengukuran.status_gizi, b.pengukuran.sumber_status)}
+                        ) : b.pengukuran.status_bb_u || b.pengukuran.status_gizi ? (
+                          <span className={`lencana-gizi ${kelasUkur(b.pengukuran)}`}>
+                            {labelUkur(b.pengukuran)}
                           </span>
                         ) : b.pengukuran.sumber_status === 'acuan_tidak_tersedia' ? (
                           <span className="lencana-gizi acuan_tidak_tersedia">Acuan belum tersedia</span>
@@ -415,6 +575,39 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
               </table>
             </div>
           </div>
+
+          {denganPemeriksaan.length > 0 && (
+            <div className="kartu">
+              <div className="kartu-judul">
+                <h2>Pemeriksaan & program</h2>
+                <span className="text-padat text-teks-samar">
+                  {denganPemeriksaan.length} kunjungan
+                </span>
+              </div>
+              <div className="tabel-bungkus">
+                <table className="tabel tabel-lentur tabel-kartu">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>KPSP</th>
+                      <th>Kelas Ibu Balita</th>
+                      <th>MBG</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {denganPemeriksaan.map((b) => (
+                      <tr key={b.id}>
+                        <td data-label="Tanggal">{tanggalPendek(b.tanggal_kunjungan)}</td>
+                        <td data-label="KPSP">{teksKpsp(b.kpsp)}</td>
+                        <td data-label="Kelas Ibu Balita">{teksYaTidak(b.kelas_ibu_balita)}</td>
+                        <td data-label="MBG">{teksYaTidak(b.mbg)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -464,6 +657,23 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
               </div>
             </div>
             <div className="bidang">
+              <label htmlFor="u-lila">LiLA (cm)</label>
+              <div className="wadah-satuan">
+                <input
+                  id="u-lila"
+                name="lingkar_lengan_atas_cm"
+
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="cth. 14.5"
+                  value={sunting.lingkar_lengan_atas_cm ?? ''}
+                  onChange={(e) => ubahUkur('lingkar_lengan_atas_cm', e.target.value)}
+                />
+                <span className="satuan">cm</span>
+              </div>
+            </div>
+            <div className="bidang">
               <label htmlFor="u-kepala">Lingkar kepala (cm)</label>
               <div className="wadah-satuan">
                 <input
@@ -484,7 +694,8 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
           <p className="text-padat text-teks-samar">
             Rentang wajar: berat {RENTANG.berat_kg[0]}–{RENTANG.berat_kg[1]} kg, tinggi{' '}
             {RENTANG.tinggi_cm[0]}–{RENTANG.tinggi_cm[1]} cm, lingkar kepala{' '}
-            {RENTANG.lingkar_kepala_cm[0]}–{RENTANG.lingkar_kepala_cm[1]} cm.
+            {RENTANG.lingkar_kepala_cm[0]}–{RENTANG.lingkar_kepala_cm[1]} cm, LiLA{' '}
+            {RENTANG.lingkar_lengan_atas_cm[0]}–{RENTANG.lingkar_lengan_atas_cm[1]} cm.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <button type="submit">

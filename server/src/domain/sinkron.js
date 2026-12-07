@@ -20,6 +20,7 @@ const RENTANG = {
   berat_kg: [1, 40],
   tinggi_cm: [30, 130],
   lingkar_kepala_cm: [25, 60],
+  lingkar_lengan_atas_cm: [8, 30],
 }
 
 function keUtc(nilai) {

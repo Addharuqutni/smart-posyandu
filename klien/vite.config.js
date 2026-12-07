@@ -23,7 +23,7 @@ const akar = fileURLToPath(new URL('..', import.meta.url))
 const JALUR_API = [
   'masuk', 'keluar', 'saya', 'akun-saya', 'sinkron', 'balita', 'kunjungan',
   'validasi', 'pengguna', 'sesi', 'rekap', 'ekspor.csv', 'kualitas',
-  'cadangan', 'posyandu', 'konten-publik', 'aktivitas', 'wali', 'sehat', 'metrik', 'waktu',
+  'cadangan', 'posyandu', 'konten-publik', 'aktivitas', 'wali', 'sehat', 'metrik', 'waktu', 'impor',
 ]
 
 // PORT_SERVER hanya untuk pengembangan lokal saat 3000 dipakai proses lain.
@@ -45,6 +45,28 @@ export default defineConfig({
     },
   ],
   envDir: akar,
+  esbuild: {
+    legalComments: 'none',
+  },
+  build: {
+    target: 'es2020',
+    rollupOptions: {
+      output: {
+        // Pisahkan runtime React ke chunk tetap agar pembaruan kode aplikasi
+        // tidak memaksa ponsel warga & tablet kader mengunduh ulang React.
+        manualChunks(id) {
+          if (
+            id.includes('node_modules/react/') ||
+            id.includes('node_modules/react-dom/') ||
+            id.includes('node_modules/scheduler/')
+          ) {
+            return 'vendor-react'
+          }
+          return undefined
+        },
+      },
+    },
+  },
   // Host disamakan dengan API (VITE_API di .env) supaya cookie SameSite=Strict
   // tidak dianggap lintas-situs saat pengembangan di http.
   server: { host: '127.0.0.1', port: Number(process.env.PORT_KLIEN || 5173), proxy: proksi },

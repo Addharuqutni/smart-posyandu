@@ -468,23 +468,23 @@ export default function KelolaKonten({ sesi }) {
           const menunggu = baris.filter((k) => k.status_persetujuan === 'menunggu').length
           return (
             <section key={jenis} className="kartu" aria-labelledby={`tabel-${jenis}`}>
-              <div className="kartu-judul flex-wrap">
-                <div className="flex items-center gap-2">
-                  <span className="grid size-7 place-items-center rounded-kecil bg-biru-100 text-biru-800">
-                    <Ikon nama={skema.ikon} ukuran={17} />
+              <div className="kepala-akun mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-garis pb-4">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className="grid size-[42px] shrink-0 place-items-center rounded-kecil border border-biru-100 bg-biru-50 text-biru-700 max-sempit:size-[38px]">
+                    <Ikon nama={skema.ikon} ukuran={20} />
                   </span>
-                  <div>
-                    <h2 id={`tabel-${jenis}`}>{skema.label}</h2>
-                    <p className="mt-0.5 mb-0 text-padat text-teks-redup">{skema.ket}</p>
+                  <div className="min-w-0">
+                    <h2 id={`tabel-${jenis}`} className="m-0 font-bold leading-tight">{skema.label}</h2>
+                    <p className="mt-1 mb-0 text-padat text-teks-redup">{skema.ket}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   {menunggu > 0 && (
                     <span className="lencana border border-kuning-100 bg-kuning-100 text-kuning-800">
                       {menunggu} menunggu
                     </span>
                   )}
-                  <span className="text-padat text-teks-samar">
+                  <span className="inline-flex items-center rounded-mikro border border-biru-100 bg-biru-50 px-2.5 py-1 text-2xs font-semibold tabular-nums text-biru-800">
                     {memuat ? 'Memuat…' : `${baris.length} konten`}
                   </span>
                 </div>

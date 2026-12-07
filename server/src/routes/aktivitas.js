@@ -98,7 +98,7 @@ router.get('/aktivitas', Admin, async (minta, balas) => {
   const where = syarat.length ? `WHERE ${syarat.join(' AND ')}` : ''
   const dariTabel = `FROM log_audit l LEFT JOIN pengguna p ON p.id = l.pengguna_id ${where}`
 
-  const [total, baris] = await Promise.all([
+  const [total, baris, aktor, daftarTabel] = await Promise.all([
     satu(`SELECT COUNT(*)::int AS n ${dariTabel}`, nilai),
     banyak(
       `SELECT l.id, l.aksi, l.nama_tabel, l.id_baris, l.id_perangkat, l.alamat_ip,
@@ -112,10 +112,7 @@ router.get('/aktivitas', Admin, async (minta, balas) => {
        LIMIT $${nilai.length + 1} OFFSET $${nilai.length + 2}`,
       [...nilai, batas, offset],
     ),
-  ])
-
-  // Pilihan filter. Daftar aktor dibatasi; tabel hanya sedikit namanya.
-  const [aktor, daftarTabel] = await Promise.all([
+    // Pilihan filter. Daftar aktor dibatasi; tabel hanya sedikit namanya.
     banyak(
       `SELECT p.id, p.nama_lengkap, p.nama_pengguna
        FROM pengguna p

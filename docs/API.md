@@ -7,7 +7,7 @@ Sumber kebenaran: `server/src/app.js` (middleware, `/sehat`, `/metrik`, `/waktu`
 | Aspek | Nilai |
 | --- | --- |
 | Base URL | **Origin yang sama** dengan antarmuka (`/`). Tanpa `VITE_API`, Vite mem-proxy jalur API ke server Node saat pengembangan; di produksi Nginx yang menangani. Alamat absolut bukan bagian dari kontrak. |
-| Format body | `application/json`, batas 1 MB. Pengecualian: `POST /cadangan/pulihkan-unggah` memakai body biner mentah, batas 256 MB. |
+| Format body | `application/json`, batas 1 MB. Pengecualian: `POST /cadangan/pulihkan-unggah` (biner mentah, 256 MB) dan `POST /impor` (biner mentah, 16 MB). |
 | Header penulisan | `X-Requested-With: smart-posyandu` **wajib** untuk `POST`, `PUT`, `PATCH`, `DELETE`. Berlaku global; `GET` dan `OPTIONS` dikecualikan. |
 | Autentikasi petugas | Cookie sesi HttpOnly `posyandu_sesi` (token `sesi_login`, dapat dicabut). Bukan header `Authorization`, bukan JWT, dan tidak pernah dibaca JavaScript. Default `SameSite=Strict`, `Path=/`, `Max-Age` mengikuti peran (`MENIT_SESI_ADMIN` / `MENIT_SESI_TABLET`); `Secure` bila production atau `COOKIE_SECURE=true`. |
 | Autentikasi wali | Cookie terpisah `posyandu_wali`, 30 menit, hanya untuk 3 endpoint `/wali/*`. Tidak memberi akses ke endpoint petugas. |
@@ -100,6 +100,8 @@ Bila ada `403` berupa HTML interstitial/kaptcha, itu berada **di luar aplikasi i
 | GET | `/cadangan/:nama/pratinjau` | Sesi | `admin_desa` |
 | POST | `/cadangan/:nama/pulihkan` | Sesi | `admin_desa` |
 | POST | `/cadangan/pulihkan-unggah` | Sesi | `admin_desa` |
+| GET | `/impor/contoh?format=xlsx\|csv` | Sesi | `admin_desa` |
+| POST | `/impor?nama=<berkas>[&pratinjau=1]` | Sesi | `admin_desa` |
 | GET | `/konten-publik` | Publik | — |
 | GET | `/konten-publik/semua` | Sesi | `kader`, `nakes`, `admin_desa` |
 | POST | `/konten-publik` | Sesi | `kader` (jadwal saja), `admin_desa` |
@@ -184,7 +186,7 @@ Publik. Verifikasi dua faktor (nama/NIK + tanggal lahir), lalu cookie `posyandu_
 
 Cookie wali; balita diambil dari sesi, bukan parameter URL. Hanya kunjungan tervalidasi, maks 200 baris. Tanpa NIK, kontak, alamat, catatan internal, atau kunjungan belum divalidasi.
 
-- Sukses `200`: `{ balita: { nama_lengkap, tanggal_lahir, jenis_kelamin, nama_ibu_kandung, nama_posyandu, wali: [{ nama_lengkap, hubungan }] }, ringkasan: { jumlah_kunjungan, berat_terakhir_kg, tinggi_terakhir_cm, status_gizi_terakhir, perubahan_berat_kg }, kunjungan: [...], waktu_server }`.
+- Sukses `200`: `{ balita: { nama_lengkap, tanggal_lahir, jenis_kelamin, nama_ibu_kandung, nama_posyandu, wali: [{ nama_lengkap, hubungan }] }, ringkasan: { jumlah_kunjungan, berat_terakhir_kg, tinggi_terakhir_cm, status_gizi_terakhir, status_bb_u_terakhir, sumber_status_terakhir, perubahan_berat_kg }, kunjungan: [{ tanggal_kunjungan, usia_bulan, status_kehadiran, berat_kg, tinggi_cm, lingkar_kepala_cm, status_gizi, status_bb_u, sumber_status }], waktu_server }`. Persen median dan z-skor tidak ikut dikirim ke wali.
 - Galat: `401 butuh_cari_ulang`.
 
 #### `POST /wali/keluar`
@@ -228,7 +230,7 @@ Semua endpoint di grup ini menjalankan `butuhPosyandu` (kader tanpa Posyandu →
 | `batas` | number | `200` | Dibatasi 1–500. |
 | `offset` | number | `0` | ≥ 0. |
 
-- Sukses `200`: `{ balita: [{ ...baris, nik, nik_ada, wali: [...] }], total, berikutnya, waktu_server }`. `nik` asli hanya untuk `admin_desa`; kader menerima `nik: null` + `nik_ada`. `berikutnya` = offset berikutnya atau `null`.
+- Sukses `200`: `{ balita: [{ ...baris, nik, nik_ada, nik_lengkap, wali: [{ id, nama_lengkap, nomor_kontak, alamat, rt_rw, hubungan, kontak_utama }] }], total, berikutnya, waktu_server }`. `nik` asli hanya untuk `admin_desa`; kader menerima `nik: null` + `nik_ada` + `nik_lengkap` (`true` bila 16 digit, `false` untuk rekam lama 10 digit hasil impor). `berikutnya` = offset berikutnya atau `null`.
 - Galat: `422 posyandu_tidak_sah` (format UUID salah).
 
 #### `GET /posyandu`
@@ -237,7 +239,7 @@ Sesi. Sukses `200`: `{ posyandu: [...] }` (hanya aktif; kader hanya Posyandunya)
 
 #### `GET /balita/:id`
 
-Sesi. Sukses `200`: baris balita dengan `nik`, `nik_ada`, dan `wali: [...]`. Galat: `404 balita_tidak_ditemukan` (termasuk bila di luar Posyandu kader).
+Sesi. Sukses `200`: baris balita dengan `nik`, `nik_ada`, `nik_lengkap`, dan `wali: [...]` (termasuk `rt_rw`). Galat: `404 balita_tidak_ditemukan` (termasuk bila di luar Posyandu kader).
 
 #### `POST /balita`
 
@@ -250,7 +252,7 @@ Sesi. Sukses `200`: baris balita dengan `nik`, `nik_ada`, dan `wali: [...]`. Gal
 | `jenis_kelamin` | string | ya | `laki-laki` / `perempuan` |
 | `nik` | string | ya | Tepat 16 digit, disimpan terenkripsi |
 | `posyandu_id` | UUID | ya | Harus ada |
-| `wali` | objek | ya | `{ nama_lengkap, hubungan: 'ibu_kandung'\|'ayah_kandung'\|'wali', nomor_kontak?, alamat? }` |
+| `wali` | objek | ya | `{ nama_lengkap, hubungan: 'ibu_kandung'\|'ayah_kandung'\|'wali', nomor_kontak?, alamat?, rt_rw? }` |
 | `berat_lahir_kg`, `panjang_lahir_cm` | number | tidak | > 0, maks masing-masing 40 dan 70 |
 | `nama_ibu_kandung` | string | tidak | — |
 | `aktif` | boolean | tidak | Bawaan `true` |
@@ -260,7 +262,7 @@ Sesi. Sukses `200`: baris balita dengan `nik`, `nik_ada`, dan `wali: [...]`. Gal
 
 #### `PATCH /balita/:id`
 
-`admin_desa`. Field sama seperti `POST /balita` (semua opsional) plus `wali`. Sukses `200`: baris terbaru dengan `nik: null`.
+`admin_desa`. Field sama seperti `POST /balita` (semua opsional) plus `wali` (termasuk `rt_rw`). Balita hasil impor e-PPGBM yang memiliki NIK lama 10 digit boleh disunting field lainnya selama nilai NIK 10 digit tersebut tidak diubah. Sukses `200`: baris terbaru dengan `nik: null`.
 
 - Galat: `422 muatan_tidak_sah` / `nik_wajib_16_digit` / `usia_di_luar_rentang` / `tidak_ada_yang_diubah`; `404 balita_tidak_ditemukan`.
 
@@ -293,7 +295,10 @@ Sesi.
 
 #### `POST /kunjungan/:id/validasi`
 
-`nakes`. Menandai satu kunjungan tervalidasi dan menghitung status gizi bila belum ada, dalam satu transaksi. Bila acuan BB/U tidak tersedia untuk usia tersebut, `status_gizi` tetap `null` dan `sumber_status` berisi `acuan_tidak_tersedia` (bukan penilaian gizi; lihat `docs/VALIDASI-KLINIS.md`). Sukses `200`: baris kunjungan terbaru. Galat: `404 kunjungan_tidak_ditemukan`.
+`nakes`. Menandai satu kunjungan tervalidasi dan menghitung penilaian gizi bila belum ada, dalam satu transaksi:
+- Persen median BB/U (`status_gizi`, `persen_median`, `sumber_status`) bila `status_gizi` belum terisi; bila acuan BB/U tidak tersedia untuk usia tersebut, `status_gizi` tetap `null` dan `sumber_status` berisi `acuan_tidak_tersedia` (bukan penilaian gizi; lihat `docs/VALIDASI-KLINIS.md`).
+- Z-skor **WHO 2006** (`z_berat_umur`, `z_tinggi_umur`, `z_berat_tinggi`, `status_bb_u`, `status_tb_u`, `status_bb_tb`, `sumber_z`) serta `naik_berat_badan` (`T`/`N`/`B`) bila ketiga status WHO masih `null`. Baris hasil impor e-PPGBM yang sudah memiliki status bawaan berkas tidak dihitung ulang.
+Sukses `200`: baris kunjungan terbaru. Galat: `404 kunjungan_tidak_ditemukan`.
 
 #### `POST /validasi/semua`
 
@@ -304,7 +309,7 @@ Sesi.
 | `q` | string | Filter nama balita; kosong = semua. |
 | `posyandu_id` | string | Filter Posyandu; kosong = semua. |
 
-- Sukses `200`: `{ divalidasi: n, waktu_server }`.
+- Sukses `200`: `{ divalidasi: n, dihitung_z: m, waktu_server }` (`dihitung_z` = jumlah baris pengukuran yang dilengkapi z-skor WHO 2006 + `naik_berat_badan`; baris impor e-PPGBM yang sudah memiliki status tidak dihitung ulang).
 
 #### `POST /kunjungan/:id/tindak_lanjut`
 
@@ -392,7 +397,7 @@ Sesi. Pemakai biasa hanya akunnya sendiri; `admin_desa` boleh mengubah akun lain
 | --- | --- | --- | --- |
 | `bulan` | string | ya | `YYYY-MM` |
 
-- Sukses `200`: `{ bulan, posyandu: { id, nama }, jumlah_kunjungan, jumlah_balita_tercatat, balita_terdaftar, balita_tidak_berkunjung, sebaran_status_gizi: { gizi_baik, gizi_kurang, gizi_buruk, gizi_buruk_berat, belum_dinilai }, jumlah_acuan_tidak_tersedia, rata_persen_median }`. Bila pemakai terikat Posyandu, angkanya dibatasi ke Posyandu itu.
+- Sukses `200`: `{ bulan, posyandu: { id, nama }, jumlah_kunjungan, jumlah_balita_tercatat, balita_terdaftar, balita_tidak_berkunjung, sebaran_status_gizi: { gizi_baik, gizi_kurang, gizi_buruk, gizi_buruk_berat, belum_dinilai }, sebaran_bb_u: { normal, kurang, sangat_kurang, risiko_lebih, belum_dinilai }, sebaran_tb_u: { normal, pendek, sangat_pendek, belum_dinilai }, sebaran_bb_tb: { gizi_baik, gizi_kurang, gizi_buruk, gizi_lebih, risiko_gizi_lebih, obesitas, outlier, belum_dinilai }, jumlah_acuan_tidak_tersedia, rata_persen_median }`. Bila pemakai terikat Posyandu, angkanya dibatasi ke Posyandu itu.
   - `sebaran_status_gizi` sengaja tetap 5 kunci: `belum_dinilai` adalah **semua** baris tanpa `status_gizi`, termasuk yang punya alasan. `jumlah_acuan_tidak_tersedia` adalah subset dari `belum_dinilai` (baris dengan `sumber_status = 'acuan_tidak_tersedia'`), **bukan status gizi** dan tidak boleh dijumlahkan lagi ke total. Klien lama yang jumlah `Object.values(sebaran_status_gizi)` tetap mendapat angka yang sama.
 - Galat: `422 format_bulan_salah`.
 
@@ -403,15 +408,51 @@ Sesi. Pemakai biasa hanya akunnya sendiri; `admin_desa` boleh mengubah akun lain
 | Query | Tipe | Wajib |
 | --- | --- | --- |
 | `bulan` | string | ya, `YYYY-MM` |
+| `nik` | `1` | tidak; sertakan NIK (hanya admin desa) |
 
-- Sukses `200`: `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="posyandu-<bulan>-<tanggal>.csv"`. Kolom: `tanggal_kunjungan,nama_balita,jenis_kelamin,tanggal_lahir,usia_bulan,berat_kg,tinggi_cm,lingkar_kepala_cm,status_gizi,persen_median,divalidasi`; diawali baris komentar yang menyebut admin dan waktu ekspor. Setiap ekspor tercatat di `log_audit`.
+- Sukses `200`: `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="posyandu-<bulan>-<tanggal>.csv"`. Kolom mengikuti berkas e-PPGBM (28 kolom): `No,NIK,Nama,JK,Tgl Lahir,BB Lahir,TB Lahir,Nama Ortu,Desa/Kel,Posyandu,RT,RW,Usia Saat Ukur,Tanggal Pengukuran,Berat,Tinggi,Cara Ukur,LiLA,BB/U,ZS BB/U,TB/U,ZS TB/U,BB/TB,ZS BB/TB,Naik Berat Badan,KPSP,Kelas Ibu Balita,MBG`; kolom `NIK` kosong kecuali `nik=1`. Diawali baris komentar yang menyebut admin dan waktu ekspor. Setiap ekspor tercatat di `log_audit`.
 - Galat: `422 format_bulan_salah`.
 
 #### `GET /kualitas`
 
 `admin_desa`. Sukses `200`: `{ sinkron_terakhir, perangkat: [{ id_perangkat, sinkron_terakhir }], belum_divalidasi, kunjungan_tanpa_ukur, belum_terkirim_perkiraan: 0, perlu_tinjauan: [{ id_baris, nama_tabel, alasan: 'waktu_lewat_masa_depan', diterima_pada }] }`.
 
-### 3.9 `routes/cadangan.js` — cadangan dan pemulihan
+### 3.9 `routes/impor.js` — impor e-PPGBM
+
+#### `GET /impor/contoh?format=xlsx|csv`
+
+Hanya `admin_desa`. Mengunduh berkas contoh format impor 28 kolom yang sesuai
+dengan ekspor e-PPGBM (`KETENGER NOV.xlsx`):
+- `format=xlsx` (bawaan): berkas `contoh-impor-eppgbm.xlsx` berisi lembar
+  `Application List` (baris 1 `Data Tanggal : ...`, baris 2 28 kepala kolom,
+  baris 3–5 contoh fiktif) dan lembar `Panduan Pengisian`.
+- `format=csv`: berkas `contoh-impor-eppgbm.csv` (UTF-8 BOM, 28 kolom + 3 baris
+  contoh fiktif).
+
+#### `POST /impor?nama=<berkas>&pratinjau=1`
+
+Body biner mentah (`.xlsx`, `.xls`, atau `.csv`), `Content-Type:
+application/octet-stream`, maksimal 16 MB. Hanya `admin_desa`.
+
+Membaca 28 kolom format e-PPGBM (`Nama`, `JK`, `Tgl Lahir`, `Posyandu`, `Tanggal
+Pengukuran`, `Berat` wajib — termasuk padanan alias umum & tidak peka huruf besar/kecil;
+CSV mendukung pemisah `,` maupun `;` serta desimal koma/titik). Tanpa kolom status/z-skor,
+server menghitung status BB/U, TB/U, BB/TB dengan acuan WHO 2006 dan `naik_berat_badan`
+dari kunjungan sebelumnya.
+
+Dengan `pratinjau=1` tidak ada yang ditulis. Balita dicocokkan lewat NIK, lalu
+nama + tanggal lahir; kunjungan pada tanggal yang sama diperbarui. ID
+deterministik membuat unggahan ulang idempoten.
+
+Sukses `200`:
+- Mode pratinjau (`pratinjau=1`): `{ berkas, baris, baris_dilewati, balita_baru, balita_lama, kunjungan, posyandu, per_posyandu, kolom_terbaca, contoh, peringatan, jumlah_peringatan, pratinjau: true }` (`contoh` = maks 5 cuplikan baris pertama; `peringatan` dibatasi 50 butir pertama).
+- Mode simpan (tanpa `pratinjau=1`): sama seperti pratinjau ditambah `balita` (jumlah balita baru tersimpan) dan `pratinjau: false`; seluruh unggahan dicatat sebagai satu baris `log_audit` bertabel `impor_unggah`.
+
+Galat: `400 berkas_kosong`, `422 nama_berkas_tidak_valid`, `422 nama_berkas_kosong`, `422 kolom_tidak_lengkap` (+ `kurang`, `pesan`), `422 berkas_tidak_terbaca` (+ `pesan`), `422 tidak_ada_baris` (+ `pesan`), `422 tidak_ada_baris_sah` (+ `pesan`, `peringatan`), `422 terlalu_banyak_baris` (> 5.000 baris), `409 impor_bentrok_unik`.
+
+---
+
+### 3.10 `routes/cadangan.js` — cadangan dan pemulihan
 
 Seluruh endpoint `admin_desa`.
 
@@ -453,7 +494,7 @@ Body biner mentah (maks 256 MB), bukan JSON.
 - Sukses `200`: ringkasan pemulihan seperti pada endpoint `POST /cadangan/:nama/pulihkan`.
 - Galat: `401 kata_sandi_salah` / `429 terlalu_banyak_percobaan`; `400 berkas_kosong`; kode galat pemulihan sama seperti endpoint `pulihkan`.
 
-### 3.10 `routes/konten.js` — konten kanal publik
+### 3.11 `routes/konten.js` — konten kanal publik
 
 Jenis sah: `jadwal`, `layanan`, `pengumuman`, `edukasi`. Status persetujuan: `menunggu`, `disetujui`, `ditolak`.
 
@@ -524,7 +565,7 @@ Sesi. Hapus lunak. Admin semua, kader hanya miliknya. Sukses `204`.
 
 - Galat: `422 id_tidak_sah`; `403 tidak_diizinkan`; `404 konten_tidak_ditemukan`.
 
-### 3.11 `routes/posyandu.js` — unit Posyandu
+### 3.12 `routes/posyandu.js` — unit Posyandu
 
 #### `GET /posyandu/publik`
 
@@ -564,7 +605,7 @@ Sesi. Kader hanya Posyandunya sendiri. Sukses `200`: baris Posyandu.
 
 - Galat: `422 muatan_tidak_sah`; `409 { detail: 'posyandu_masih_terpakai', rujukan: { balita, kunjungan, pengguna, kader }, pesan }`; `404 posyandu_tidak_ditemukan`.
 
-### 3.12 `routes/aktivitas.js` — log aktivitas
+### 3.13 `routes/aktivitas.js` — log aktivitas
 
 #### `GET /aktivitas`
 

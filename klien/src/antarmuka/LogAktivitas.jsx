@@ -25,6 +25,7 @@ const NAMA_TABEL = {
   cadangan: 'Cadangan',
   pemulihan: 'Pemulihan',
   uji_cadangan: 'Uji cadangan',
+  impor_unggah: 'Impor berkas',
 }
 
 const NAMA_PERAN = {

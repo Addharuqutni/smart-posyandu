@@ -203,14 +203,16 @@ function buatAplikasi() {
 
   aplikasi.get('/metrik', penjagaMetrik, async (_minta, balas) => {
     const pool = dapatkan()
-    const uji = await satu(
-      `SELECT berkas, cocok, diperiksa_pada
-       FROM uji_cadangan ORDER BY diperiksa_pada DESC LIMIT 1`,
-    ).catch(() => null)
-    const barisAktivitas = await banyak(
-      `SELECT COALESCE(state, 'null') AS state, count(*)::int AS jumlah
-       FROM pg_stat_activity GROUP BY state ORDER BY jumlah DESC`,
-    ).catch(() => null)
+    const [uji, barisAktivitas] = await Promise.all([
+      satu(
+        `SELECT berkas, cocok, diperiksa_pada
+         FROM uji_cadangan ORDER BY diperiksa_pada DESC LIMIT 1`,
+      ).catch(() => null),
+      banyak(
+        `SELECT COALESCE(state, 'null') AS state, count(*)::int AS jumlah
+         FROM pg_stat_activity GROUP BY state ORDER BY jumlah DESC`,
+      ).catch(() => null),
+    ])
     const aktivitas = barisAktivitas
       ? Object.fromEntries(barisAktivitas.map(({ state, jumlah }) => [state, jumlah]))
       : null
@@ -247,6 +249,7 @@ function buatAplikasi() {
   aplikasi.use(require('./routes/cadangan'))
   aplikasi.use(require('./routes/konten'))
   aplikasi.use(require('./routes/aktivitas'))
+  aplikasi.use(require('./routes/impor'))
 
   aplikasi.use((minta, balas) => {
     balas.status(404).json({ detail: 'endpoint_tidak_ditemukan' })

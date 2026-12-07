@@ -5,13 +5,13 @@ import { LENCANA_STATUS, SKEMA, nilaiTampil } from '../logika/konten-skema.js'
 export function LencanaStatus({ status, aktif }) {
   const l = LENCANA_STATUS[status] ?? LENCANA_STATUS.menunggu
   return (
-    <div className="flex flex-col gap-1">
-      <span className={`lencana border ${l.kelas}`}>
+    <div className="flex flex-col items-start gap-1">
+      <span className={`lencana w-fit whitespace-nowrap border ${l.kelas}`}>
         <Ikon nama={l.ikon} ukuran={12} />
         {l.teks}
       </span>
       {aktif !== undefined && (
-        <span className="text-2xs text-teks-samar">{aktif ? 'Tayang' : 'Tidak tayang'}</span>
+        <span className="text-2xs whitespace-nowrap text-teks-samar">{aktif ? 'Tayang' : 'Tidak tayang'}</span>
       )}
     </div>
   )
@@ -73,64 +73,70 @@ export function TabelKonten({ jenis, daftar, peran, aksi }) {
 
   return (
     <div className="tabel-bungkus">
-      <table className="tabel tabel-kartu tabel-aksi">
+      <table className="tabel tabel-konten tabel-kartu tabel-aksi">
         <thead>
           <tr>
-            <th>Judul & rincian</th>
+            <th>Judul &amp; rincian</th>
             {skema.bidang.filter((b) => !b.hanyaForm).map((b) => (
-              <th key={b.kunci}>{b.label}</th>
+              <th key={b.kunci} className="kolom-meta">{b.label}</th>
             ))}
-            {jenis === 'jadwal' && <th>Asal</th>}
-            <th>Status</th>
-            {tampilAksi && <th aria-label="Tindakan" />}
+            {jenis === 'jadwal' && <th className="kolom-meta">Asal</th>}
+            <th className="kolom-status">Status</th>
+            {tampilAksi && <th className="kolom-aksi">Aksi</th>}
           </tr>
         </thead>
         <tbody>
           {daftar.map((k) => (
             <tr key={k.id}>
               <td data-label="Judul & rincian">
-                <div className="flex flex-col gap-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <strong className="text-teks">{k.judul}</strong>
                     {k.penting && (
-                      <span className="rounded-kecil bg-aksen-teal-tint px-1.5 py-0.5 text-2xs font-bold uppercase tracking-[0.075em] text-aksen-teal-ink">
+                      <span className="rounded-mikro bg-aksen-teal-tint px-1.5 py-0.5 text-2xs font-bold uppercase tracking-[0.075em] text-aksen-teal-ink">
                         Penting
                       </span>
                     )}
                   </div>
-                  <p className="m-0 line-clamp-2 text-padat text-teks-redup">{k.isi}</p>
+                  <p className="m-0 line-clamp-2 text-padat leading-snug text-teks-redup">{k.isi}</p>
                 </div>
               </td>
               {skema.bidang.filter((b) => !b.hanyaForm).map((b) => (
-                <td key={b.kunci} data-label={b.label}>
+                <td key={b.kunci} className="kolom-meta" data-label={b.label}>
                   <span className="text-padat text-teks-redup">{nilaiTampil(b, k) || '-'}</span>
                 </td>
               ))}
               {jenis === 'jadwal' && (
-                <td data-label="Asal">
-                  <div className="text-padat text-teks-redup">
-                    <div>{k.posyandu_nama || '-'}</div>
-                    <div className="text-teks-samar">
+                <td className="kolom-meta" data-label="Asal">
+                  <div className="flex flex-col items-start gap-0.5 text-padat text-teks-redup">
+                    {k.posyandu_nama ? (
+                      <span className="inline-flex items-center rounded-mikro border border-garis bg-latar px-2 py-0.5 text-2xs font-semibold text-biru-950">
+                        {k.posyandu_nama}
+                      </span>
+                    ) : (
+                      <span>-</span>
+                    )}
+                    <span className="text-2xs text-teks-samar">
                       {k.pengaju_peran === 'kader' ? 'Kader' : k.pengaju_peran === 'admin_desa' ? 'Admin' : '-'}
                       {k.pengaju_nama ? ` · ${k.pengaju_nama}` : ''}
-                    </div>
+                    </span>
                   </div>
                 </td>
               )}
-              <td data-label="Status">
+              <td className="kolom-status" data-label="Status">
                 <LencanaStatus status={k.status_persetujuan} aktif={!kader && jenis !== 'jadwal' ? k.aktif : undefined} />
                 {kader && k.catatan_peninjau && (
-                  <p className="m-0 mt-1 max-w-[26ch] text-2xs leading-normal text-merah-700">
+                  <p className="m-0 mt-1 max-w-[26ch] whitespace-normal text-2xs leading-normal text-merah-700">
                     {k.catatan_peninjau}
                   </p>
                 )}
               </td>
               {tampilAksi && (
                 <td className="sel-aksi">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex flex-nowrap items-center justify-end gap-1.5 max-kartu:mt-2 max-kartu:flex max-kartu:flex-wrap max-kartu:justify-start">
                     {k.status_persetujuan === 'menunggu' && !kader && jenis === 'jadwal' && (
                       <button type="button" onClick={() => aksi.putuskan(k)}>
-                        <Ikon nama="cek" ukuran={17} />
+                        <Ikon nama="cek" ukuran={15} />
                         Periksa
                       </button>
                     )}

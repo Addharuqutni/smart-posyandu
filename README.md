@@ -24,6 +24,9 @@ Data pada gambar berikut adalah **data contoh**, bukan data warga.
 
 **Rekap admin** — ringkasan kunjungan bulanan, sebaran status gizi, dan ekspor CSV.
 
+**Impor e-PPGBM** — di layar Balita, admin desa mengunggah Excel/CSV bulanan;
+balita dicocokkan, kunjungan ditambahkan atau diperbarui tanpa menggandakan.
+
 ---
 
 ## Fitur Aplikasi
@@ -31,19 +34,19 @@ Data pada gambar berikut adalah **data contoh**, bukan data warga.
 Fitur disesuaikan dengan peran pengguna:
 
 ### 1. Kader Posyandu
-- **Daftar & Pencarian Balita:** Menampilkan data balita per posyandu dengan status gizi terkini dan indikator balita yang sudah/belum diukur bulan ini.
-- **Pencatatan Kunjungan & Pengukuran:** Input berat badan, tinggi badan, lingkar kepala, cara ukur (terlentang/berdiri), status kehadiran, serta catatan khusus. Mendukung penyimpanan draf otomatis.
-- **Pendaftaran Balita Baru:** Mendaftarkan balita dan data wali/orang tua secara langsung dari tablet kader saat di lapangan.
-- **Grafik Tumbuh Kembang & Riwayat:** Melihat kurva pertumbuhan berat/umur (KMS) berbasis Chart.js dan riwayat kunjungan bulanan balita.
+- **Daftar & Pencarian Balita:** Menampilkan data balita per posyandu dengan status gizi terkini (BB/U WHO 2006 / status lama) dan indikator balita yang sudah/belum diukur bulan ini.
+- **Pencatatan Kunjungan & Pengukuran:** Input berat badan, tinggi badan, lingkar kepala, LiLA (lingkar lengan atas, 8–30 cm), cara ukur (terlentang/berdiri), status kehadiran, catatan khusus, serta pemeriksaan & program (**KPSP**, **Kelas Ibu Balita**, dan **MBG**). Mendukung penyimpanan draf otomatis.
+- **Pendaftaran Balita Baru:** Mendaftarkan balita (termasuk berat lahir dan panjang lahir) beserta data wali/orang tua (termasuk RT/RW) secara langsung dari tablet kader saat di lapangan.
+- **Grafik Tumbuh Kembang & Riwayat:** Melihat kurva pertumbuhan berat/umur (KMS) berbasis Chart.js, riwayat kunjungan bulanan balita (termasuk LiLA dan status BB/U), serta tabel pemeriksaan & program (KPSP, Kelas Ibu Balita, MBG). Dapat diakses langsung lewat `/app/riwayat/<id-balita>`.
 - **Mode Luring & Sinkronisasi Otomatis:** Pencatatan tetap berjalan tanpa jaringan internet; data otomatis terkirim begitu kembali online dengan indikator antrean sinkronisasi.
 
 ### 2. Petugas Kesehatan / Bidan (Nakes)
-- **Validasi Pengukuran:** Peninjauan hasil pengukuran kader sebelum disahkan atau ditindaklanjuti.
+- **Validasi Pengukuran:** Peninjauan hasil pengukuran kader (berat, tinggi, LiLA) sebelum disahkan secara tunggal maupun massal. Validasi otomatis menghitung z-skor **WHO 2006** untuk tiga indikator (**BB/U**, **TB/U**, **BB/TB**) serta status naik berat badan (`T`/`N`/`B`) di server (baris hasil impor e-PPGBM tetap memakai status bawaan berkas).
 - **Pemberian Tindak Lanjut:** Catatan rujukan atau intervensi untuk balita dengan status gizi berisiko (kurang/gizi buruk/stunting).
 
 ### 3. Admin Desa
-- **Kelola Data Balita:** Tambah, perbarui, dan nonaktifkan data master balita se-desa.
-- **Laporan & Rekap Bulanan:** Rekapitulasi cakupan posyandu, sebaran status gizi balita, dan ekspor data ke CSV.
+- **Kelola Data Balita & Impor e-PPGBM:** Tambah, perbarui, dan nonaktifkan data master balita se-desa (jika hanya ada satu Posyandu, daftar langsung termuat otomatis), serta unggah berkas **e-PPGBM** (`.xlsx`, `.xls`, `.csv`) dengan pratinjau sebelum simpan dan pencocokan balita tanpa menggandakan.
+- **Laporan & Rekap Bulanan:** Rekapitulasi cakupan posyandu, sebaran status gizi tiga indikator WHO 2006 (**BB/U**, **TB/U**, **BB/TB**) plus indikator persen median lama, dan ekspor **CSV 28 kolom format e-PPGBM**.
 - **Manajemen Akun:** Pengelolaan akun pengguna (kader, nakes, admin) dan penugasan ke posyandu masing-masing.
 - **Pencadangan & Pemulihan Basis Data:** Unduh cadangan berkala, pulihkan data, dan pantau status cadangan langsung dari antarmuka.
 - **Kelola Konten Kanal Publik:** Menulis jadwal, informasi layanan, pengumuman desa, dan materi edukasi yang tayang ke warga.
@@ -68,8 +71,8 @@ Fitur disesuaikan dengan peran pengguna:
 
 ## Tech Stack
 
-- **Frontend:** React, Vite, Tailwind CSS v4, Chart.js, IndexedDB (Dexie/PWA)
-- **Backend:** Node.js (>=20), Express.js
+- **Frontend:** React, Vite, Tailwind CSS v4, grafik SVG murni, IndexedDB (Dexie/PWA)
+- **Backend:** Node.js (>=20), Express.js, SheetJS (`xlsx` untuk impor e-PPGBM)
 - **Database:** PostgreSQL (>=14)
 - **Keamanan:** Argon2 (password hash), AES-GCM (enkripsi data sensitif), Helmet
 
@@ -114,6 +117,7 @@ Fitur disesuaikan dengan peran pengguna:
 ## Perintah Bantuan
 
 ```bash
+npm run impor:eppgbm            # Impor KETENGER OKT.xls + NOV.xlsx (admin desa bisa unggah via layar Balita)
 npm run demo                    # Isi 3.000 balita + 16 konten kanal publik untuk pengujian
 npm run demo:hapus              # Bersihkan data demo (konten buatan sendiri tetap utuh)
 npm run uji                     # Jalankan unit test (klien & server)
@@ -130,10 +134,13 @@ npm run periksa:produksi        # Preflight konfigurasi produksi (hanya membaca)
 ## Dokumentasi Teknis
 
 Panduan mendalam ada di folder `docs/`:
-- `docs/PANDUAN-PEMAKAI.md` — Panduan alur operasional bagi kader dan admin.
-- `docs/PANDUAN-PENGEMBANG.md` — Petunjuk pengembangan dan arsitektur kode.
-- `docs/ARSITEKTUR.md` — Desain sistem, skema data, dan keamanan.
-- `docs/API.md` — Referensi seluruh endpoint, autentikasi, dan balasan galat.
-- `docs/PANDUAN-TLS.md` — Blok Nginx HTTPS, cookie `Secure`, preflight produksi.
-- `docs/VALIDASI-KLINIS.md` — Lembar keputusan nakes (belum ditandatangani).
+- `docs/PANDUAN-PEMAKAI.md` — Panduan alur operasional bagi kader, nakes, admin desa, dan wali.
+- `docs/PANDUAN-PENGGUNA-WEBSITE-POSYANDU.pdf` — Panduan pengguna siap cetak (berformat PDF).
+- `docs/PANDUAN-PENGEMBANG.md` — Petunjuk pengembangan, struktur kode, dan produksi.
+- `docs/ARSITEKTUR.md` — Desain sistem, skema data, status gizi WHO 2006 / e-PPGBM, dan keamanan.
+- `docs/API.md` — Referensi seluruh 52 endpoint, autentikasi, impor e-PPGBM, dan balasan galat.
+- `docs/PANDUAN-GO-LIVE.md` — Runbook eksekusi go-live produksi VPS (env, systemd, data awal, smoke test).
+- `docs/PANDUAN-TLS.md` — Blok Nginx HTTPS, cache aset, cookie `Secure`, preflight produksi.
+- `docs/VALIDASI-KLINIS.md` — Lembar keputusan nakes (menunggu tanda tangan).
+- `docs/LAPORAN-PROYEK-SMART-POSYANDU.pdf` — Laporan teknis & dokumentasi proyek lengkap (berformat PDF).
 - `docs/PANDUAN-PENGEMBANG.md` §9 — Aturan kanal publik, widget aksesibilitas, dan gerak (reveal, reduced-motion).

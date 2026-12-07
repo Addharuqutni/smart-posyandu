@@ -3,9 +3,9 @@
 Dokumen ini untuk **pengembang**. Untuk pemakai (kader/admin desa), tulis di
 `PANDUAN-PEMAKAI.md`.
 
-**Tenggat: 30 November 2026.** Bila ragu antara "lengkap" dan "selesai", pilih
-selesai. Fitur yang ditunda ke fase berikutnya: z-skor WHO lanjutan, dasbor wilayah,
-ekspor PDF, modul imunisasi, dan ibu hamil.
+**Status:** MVP selesai dan diperluas dengan integrasi **e-PPGBM** serta **z-skor WHO 2006**
+(BB/U, TB/U, BB/TB) per 7 Desember 2026. Fitur yang masih ditunda ke fase berikutnya:
+dasbor wilayah, ekspor PDF dari aplikasi, modul imunisasi, ibu hamil, 2FA, dan lampiran foto.
 
 ---
 
@@ -13,14 +13,14 @@ ekspor PDF, modul imunisasi, dan ibu hamil.
 
 | Bagian | Teknologi |
 |--------|-----------|
-| Server | Node + Express 5 + `pg` (SQL tulis tangan; tanpa ORM). |
+| Server | Node + Express 5 + `pg` (SQL tulis tangan; tanpa ORM) + `xlsx` (impor e-PPGBM). |
 | Klien | React + Vite + Tailwind CSS v4 (PWA, IndexedDB lewat Dexie.js). |
 | Basis data | PostgreSQL 14+; `database/schema.sql` sumber kebenaran. |
 | Uji | Server: `node --test`. Klien: Vitest. |
 
 **Kondisi lapangan yang menentukan segalanya:** koneksi tidak selalu tersedia.
 Setiap fungsi kader harus berjalan tanpa server: bukan pesan error ramah, melainkan
-benar-benar menyimpan data. |
+benar-benar menyimpan data.
 
 ---
 
@@ -49,6 +49,7 @@ Anda buat sendiri tidak ikut terhapus, hanya baris ber-id demo.
 | `npm run uji` | Uji klien + server. |
 | `npm run migrasi` | Terapkan skema. |
 | `npm run demo` / `demo:hapus` | Isi / bersihkan data contoh (3.000 balita + 16 konten). Jangan di produksi. |
+| `npm run impor:eppgbm` | Impor dua berkas e-PPGBM KETENGER (OKT + NOV) dari CLI. `--dry-run` untuk pratinjau, `--hapus` membuang hasilnya. Untuk unggahan bulanan, admin desa memakai layar Balita. |
 | `npm run buat-admin -- <username> "<Nama>"` | Buat akun admin desa pertama; kata sandi ditanyakan, tidak disimpan di kode. |
 | `npm run cadangan` | Cadangkan sekarang (verifikasi & pangkas). |
 | `npm run pulih -- <berkas> [--ke <DATABASE_URL>]` | Uji pemulihan (drill). |
@@ -124,22 +125,26 @@ mengubahnya. |
 
 ## 4. Basis data
 
-- `database/schema.sql` sumber kebenaran; migrasi di `database/migrasi/` berurutan &
-  **idempoten** (aman dijalankan berulang. |
+- `database/schema.sql` sumber kebenaran; migrasi di `database/migrasi/` (`001`–`013`)
+  berurutan & **idempoten** (aman dijalankan berulang).
 
 **Menambah tabel/kolom:** ubah `schema.sql` (untuk basis data baru) **dan** buat
-berkas migrasi baru (untuk basis data yang sudah ada. |
+berkas migrasi baru (untuk basis data yang sudah ada).
 
-Tabel & jumlah (keadaan bersih tanpa demo): `posyandu` 1, `pengguna` 3, `kader` 0,
-balita & riwayat 0 (diisi `demo`), `acuan_berat_umur` 122 (wajib >0 untuk status
-gizi. |
+Tabel & keadaan bersih (15 tabel PostgreSQL tanpa demo): tidak ada akun maupun
+Posyandu bawaan (admin dibuat lewat `npm run buat-admin`, Posyandu lewat layar
+Kelola Posyandu atau impor e-PPGBM); `acuan_berat_umur` berisi 122 baris (0–60
+bulan L/P, wajib >0 untuk indikator persen median BB/U). Acuan LMS WHO 2006
+(BB/U, TB/U, BB/TB) dimuat dari `server/src/domain/acuan/who2006.json`.
 
 **Konvensi wajib:** nama Indonesia `snake_case` tunggal. UUID v4 dibuat di klien.
 Penghapusan = isi `dihapus_pada` (tanpa `DELETE FROM`). Bentrok diselesaikan dengan
-LWW berdasar `terjadi_pada` (waktu perangkat). Z-skor dihitung server. |
+LWW berdasar `terjadi_pada` (waktu perangkat). Z-skor WHO 2006 dan status gizi
+dihitung di server. Rentang wajar: berat 1–40 kg, tinggi 30–130 cm, lingkar
+kepala 25–60 cm, LiLA 8–30 cm.
 
 **Indeks sinkron** `(diperbarui_pada, id)` ada di 6 tabel sinkron
-(`database/migrasi/002_indeks_sinkron.sql`). Tanpa itu, tarikan sinkron lambat. |
+(`database/migrasi/002_indeks_sinkron.sql`). Tanpa itu, tarikan sinkron lambat.
 
 ---
 
@@ -282,7 +287,10 @@ Bentuknya sekilas seperti ini — perhatikan `location ~` yang meneruskan ke Nod
 lalu `location /` yang menyerahkan sisanya ke SPA:
 
 ```nginx
-  location ~ ^/(masuk|keluar|saya|akun-saya|sinkron|balita|kunjungan|validasi|pengguna|sesi|rekap|ekspor\.csv|kualitas|cadangan|posyandu|konten-publik|aktivitas|wali|sehat|waktu)(/|$|\?) {
+  # Harus di level server/http, bukan di dalam location regex.
+  client_max_body_size 260m;
+
+  location ~ ^/(masuk|keluar|saya|akun-saya|sinkron|balita|kunjungan|validasi|pengguna|sesi|rekap|ekspor\.csv|kualitas|cadangan|posyandu|konten-publik|aktivitas|wali|sehat|metrik|waktu|impor)(/|$|\?) {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -368,14 +376,17 @@ server/src/
   env.js             konfigurasi (baca .env root)
   db/                pool, migrasi, demo (akun dibuat lewat bin/buat-admin.js)
   domain/            aturan murni: sinkron, kursor, halaman-sinkron, status_gizi,
-                     usia, tabel, aktivitas, keamanan, rahasia (enkripsi),
-                     sesi-cookie, sandi-pemulihan, repositori (audit otomatis)
+                     status_who (+ acuan/who2006.json), eppgbm, impor, usia,
+                     tabel, aktivitas, keamanan, rahasia (enkripsi),
+                     sesi-cookie, sandi-pemulihan, metrik, balita,
+                     repositori (audit otomatis)
   middleware/        autentikasi (cookie)
-  routes/            masuk, sinkron, data, laporan, pengguna, sesi, cadangan,
-                     posyandu, konten, aktivitas, wali
+  routes/            masuk, sinkron, data, laporan, impor, pengguna, sesi,
+                     cadangan, posyandu, konten, aktivitas, wali
   jobs/              cadangan, pencadangan, verifikasi, pemulihan,
                      jadwal, kodenara
-  bin/               CLI: cadangan.js, pulih.js, buat-admin.js, konten-kodenara.js
+  bin/               CLI: cadangan.js, pulih.js, buat-admin.js, konten-kodenara.js,
+                     periksa-produksi.js, impor-eppgbm.js
 klien/src/
   jaringan/api.js    satu tempat untuk panggil server
   logika/            sinkron, rentang, waktu, nama, terakhir, angka, nik,
@@ -530,13 +541,13 @@ Tambahkan berkas uji baru ke daftar tes di `server/package.json`.
 
 | Hal | Angka |
 |-----|-------|
-| Uji server / klien | 170 / 137 lulus (174 server: 4 dilewati). |
-| `/balita` (N+1 wali | 51 kueri 138 ms → 2 kueri 16,6 ms. |
-| `/rekap` sebaran gizi | 5.331 baris → 4 baris diangkut; 309 → 200 ms. |
+| Uji server / klien | 202 / 138 lulus (`0 gagal`, `0 dilewati` pada basis data uji; total 340 uji otomatis). |
+| `/balita` (N+1 wali) | 51 kueri 138 ms → 2 kueri paralel 16,6 ms. |
+| `/rekap` sebaran gizi | 5.331 baris → agregasi SQL paralel (`Promise.all`). |
 | Tarikan sinkron per halaman | 154 ms (admin) / 236 ms (kader); 0 duplikat. |
 | Tarikan dingin penuh | 433.134 baris / 252 detik. |
-| Bundel awal klien | 245 kB (gzip 75,4 kB) + 100 kB Dexie (gzip 32,9 kB) saat petugas masuk; Riwayat 165 kB (gzip 57,7 kB) saat grafik dibuka — Chart.js didaftarkan modular, bukan `chart.js/auto`. |
-| Halaman publik di ponsel | 245 kB JS + 93 kB CSS (gzip 94 kB total) + logo 5,9 kB; tanpa Dexie, tanpa Chart.js. |
+| Bundel awal klien | `vendor-react` 141,0 kB (45,3 kB gzip, *immutable*) + `index.js` 105,2 kB (30,6 kB gzip); Dexie 100,2 kB hanya untuk kader; `Riwayat` 17,2 kB (5,6 kB gzip, SVG murni tanpa Chart.js). |
+| Halaman publik di ponsel | `vendor-react` + `index.js` + CSS 92,4 kB (18,2 kB gzip) + logo 5,9 kB; tanpa Dexie, aset `/assets/*` *Cache-First* (`posyandu-v4`). |
 | Cadangan | ~39 MB untuk 433.134 baris. |
 
 ---
@@ -546,14 +557,13 @@ Tambahkan berkas uji baru ke daftar tes di `server/package.json`.
 | Hal | Keputusan dari |
 |-----|----------------|
 | Retensi `log_audit` | Admin desa / tim. |
-| Acuan pertumbuhan: WHO 2006 vs Kemenkes | Petugas kesehatan. |
-| Batas usia balita untuk status aktif | Petugas kesehatan. |
-| Rentang berat & tinggi wajar | Petugas kesehatan. |
-| Penyedia hosting & nama domain | Tim & desa. |
+| Pengesahan acuan pertumbuhan & z-skor WHO 2006 / batas e-PPGBM | Petugas kesehatan. |
+| Batas usia balita untuk status aktif & penilaian (> 60 bulan) | Petugas kesehatan. |
+| Rentang berat, tinggi, lingkar kepala, dan LiLA wajar | Petugas kesehatan. |
 
-**Catatan:** `log_audit` saat ini **tidak dipangkas** — audit memang harus utuh. |
+**Catatan:** `log_audit` saat ini **tidak dipangkas** — audit memang harus utuh.
 
-Checklist keputusan klinis (acuan pertumbuhan, batas usia, rentang ukur) ada di
+Checklist keputusan klinis (acuan pertumbuhan, metode penilaian, batas usia, rentang ukur) ada di
 `docs/VALIDASI-KLINIS.md`; statusnya masih menunggu tanda tangan nakes.
 
 ---
@@ -561,7 +571,7 @@ Checklist keputusan klinis (acuan pertumbuhan, batas usia, rentang ukur) ada di
 ## 13. Catatan untuk agen AI
 
 Pegangan aturan internal ada di `docs/AGENTS.md` — **ada di mesin, tidak ikut ke
-repositori** (sudah diabaikan git). Baca sebelum menulis kode. |
+repositori** (sudah diabaikan git). Baca sebelum menulis kode.
 
 ---
 

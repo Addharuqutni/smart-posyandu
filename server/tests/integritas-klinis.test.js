@@ -142,7 +142,7 @@ test('PATCH balita memakai validasi per bidang seperti POST', () => {
   )
   assert.ok(blok.length > 100, 'fungsi nilaiBalitaSah() tidak ditemukan')
   for (const pola of [
-    /POLA_NIK\.test\(b\.nik\)/,
+    /POLA_NIK\.test\(teksNik\)/,
     /'laki-laki', 'perempuan'\]\.includes\(b\.jenis_kelamin\)/,
     /POLA_TANGGAL\.test\(b\.tanggal_lahir\)/,
     /Number\.isFinite\(angka\)/,
@@ -152,7 +152,7 @@ test('PATCH balita memakai validasi per bidang seperti POST', () => {
     data.indexOf("router.patch('/balita/:id'"),
     data.indexOf("router.delete('/balita/:id'"),
   )
-  assert.match(rute, /nilaiBalitaSah\(b\)/)
+  assert.match(rute, /nilaiBalitaSah\(b[,\)]/)
   assert.ok(!/siapkan\('balita', minta\.body\)/.test(rute), 'PATCH masih meneruskan body mentah')
 })
 
@@ -195,6 +195,18 @@ test('validasi massal mencatat audit untuk kunjungan dan pengukuran', () => {
   assert.match(blok, /FROM ukur_baru/)
   assert.match(blok, /FROM ukur_baru u/)
   assert.match(blok, /u\.sumber_status/)
+  // Baris e-PPGBM tidak boleh ditimpa status persen median saat validasi massal.
+  assert.match(blok, /p\.status_bb_u IS NULL AND p\.status_tb_u IS NULL AND p\.status_bb_tb IS NULL/)
+  // Hitung WHO hanya untuk baris yang baru divalidasi pada transaksi ini.
+  assert.match(blok, /array_agg\(id\)/)
+  assert.match(blok, /WHERE k\.id = ANY\(\$1::uuid\[\]\)/)
+})
+
+test('tindak_lanjut memvalidasi UUID, jenis sah, dan keberadaan kunjungan', () => {
+  const blok = data.slice(data.indexOf("router.post('/kunjungan/:id/tindak_lanjut'"))
+  assert.match(blok, /POLA_UUID\.test\(minta\.params\.id\)/)
+  assert.match(blok, /JENIS_TINDAK_LANJUT\.includes\(jenis\)/)
+  assert.match(blok, /kunjungan_tidak_ditemukan/)
 })
 
 test('pembatalan kunjungan tidak tertahan cek usia di antrean sinkron', () => {

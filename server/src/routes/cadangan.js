@@ -8,6 +8,7 @@ const { jalankan, daftar, namaSah } = require('../jobs/cadangan')
 const { pratinjau, pulihkan } = require('../jobs/pemulihan')
 const { periksaKataSandi, tolak } = require('../domain/sandi-pemulihan')
 const verifikasi = require('../jobs/verifikasi')
+const cachePublik = require('../domain/cache-publik')
 const { kueri } = require('../db/pool')
 
 const router = express.Router()
@@ -115,6 +116,7 @@ router.post('/cadangan/:nama/pulihkan', Admin, async (minta, balas) => {
     const sandiHasil = await periksaKataSandi(minta.pengguna.id, minta.body?.kata_sandi)
     if (tolak(balas, sandiHasil)) return
     const hasil = await pulihkan(minta.params.nama, { penggunaId: minta.pengguna.id })
+    cachePublik.kosongkan()
     balas.json(hasil)
   } catch (salah) {
     if (salah.kode) return jawabGalat(balas, salah)
@@ -172,6 +174,7 @@ router.post(
       berkasTersimpan = berkas
 
       const hasil = await pulihkan(nama, { penggunaId: minta.pengguna.id })
+      cachePublik.kosongkan()
       balas.json(hasil)
     } catch (salah) {
       if (berkasTersimpan) {

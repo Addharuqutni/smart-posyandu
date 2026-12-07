@@ -35,9 +35,13 @@ export async function simpanKunjungan({
   berat_kg,
   tinggi_cm,
   lingkar_kepala_cm,
+  lingkar_lengan_atas_cm,
   cara_ukur_tinggi = 'terlentang',
   status_kehadiran = 'hadir',
   catatan = null,
+  kpsp = null,
+  kelas_ibu_balita = null,
+  mbg = null,
   pemilik_id = null,
 }) {
   const tidakHadir = status_kehadiran === 'tidak_hadir'
@@ -46,6 +50,10 @@ export async function simpanKunjungan({
     tinggi_cm: tinggi_cm === '' || tinggi_cm == null ? null : Number(tinggi_cm),
     lingkar_kepala_cm:
       lingkar_kepala_cm === '' || lingkar_kepala_cm == null ? null : Number(lingkar_kepala_cm),
+    lingkar_lengan_atas_cm:
+      lingkar_lengan_atas_cm === '' || lingkar_lengan_atas_cm == null
+        ? null
+        : Number(lingkar_lengan_atas_cm),
   }
   if (!tidakHadir && !ukur.berat_kg) throw new Error('Berat wajib diisi.')
   const salah = tidakHadir ? [] : periksaRentang(ukur)
@@ -71,6 +79,9 @@ export async function simpanKunjungan({
     usia_bulan: usia,
     status_kehadiran,
     catatan,
+    kpsp,
+    kelas_ibu_balita,
+    mbg,
     divalidasi_oleh: null,
     terjadi_pada: sekarang,
     versi: 1,
@@ -125,7 +136,7 @@ export async function ubahPengukuran(id, nilai, idPerangkat, pemilik_id = null) 
   const lama = await db.pengukuran.get(id)
   if (!lama) throw new Error('Pengukuran tidak ditemukan.')
   const bersih = { ...nilai }
-  for (const kolom of ['berat_kg', 'tinggi_cm', 'lingkar_kepala_cm']) {
+  for (const kolom of ['berat_kg', 'tinggi_cm', 'lingkar_kepala_cm', 'lingkar_lengan_atas_cm']) {
     if (!(kolom in bersih)) continue
     bersih[kolom] = bersih[kolom] === '' || bersih[kolom] == null ? null : Number(bersih[kolom])
   }

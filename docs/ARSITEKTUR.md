@@ -1,11 +1,11 @@
-# Arsitektur Aplikasi — Smart Posyandu (MVP)
+# Arsitektur Aplikasi — Smart Posyandu
 
-**Versi:** 1.0 — disusun untuk tenggat 30 November 2026
-**Acuan:** `PRD.md` (lingkup), `AGENTS.md` (aturan), `database/schema.sql` (data)
+**Versi:** 1.1 — diperbarui 7 Desember 2026 (integrasi e-PPGBM & z-skor WHO 2006)
+**Acuan:** `README.md`, `docs/API.md`, `docs/VALIDASI-KLINIS.md`, `database/schema.sql`
 
 Dokumen ini menjelaskan **bagaimana** sistem dibangun: susunan komponen, aliran data,
-dan bentuk antarmuka antar komponen. Untuk penjelasan **mengapa** tiap keputusan diambil,
-lihat `dokumen/Desain Sistem Inti ... .docx` Bagian 3 dan 4.
+dan bentuk antarmuka antar komponen. Catatan keputusan teknis ringkas ada di
+`docs/AGENTS.md` (mesin pengembang) dan `docs/PANDUAN-PENGEMBANG.md`.
 
 ---
 
@@ -43,26 +43,30 @@ memakai sesi wali terpisah dari sesi petugas, dan tidak menulis IndexedDB kader.
 ```
 server/
   src/
-    routes/         -- endpoint HTTP
-    domain/         -- aturan usaha + repositori (log audit otomatis)
-      status_gizi.js
-      sinkron.js
-      repositori.js
+    routes/         -- 12 modul endpoint HTTP (termasuk impor.js)
+    domain/         -- 18 modul aturan usaha murni + repositori (log audit otomatis):
+      status_who.js -- z-skor WHO 2006 (BB/U, TB/U, BB/TB) + naik BB (T/N/B)
+      acuan/who2006.json -- tabel LMS WHO 2006 (wfa, lfa, wfl, wfh)
+      status_gizi.js -- persen median BB/U (indikator lama/KMS)
+      eppgbm.js     -- pemetaan label/kode & rentang e-PPGBM
+      impor.js      -- parser Excel/CSV e-PPGBM & pencocokan balita
+      sinkron.js, kursor.js, halaman-sinkron.js, usia.js, tabel.js,
+      repositori.js, rahasia.js, keamanan.js, sesi-cookie.js, sandi-pemulihan.js
     db/             -- pool, migrasi, data demo
-    domain/         -- cookie sesi, sandi pemulihan, enkripsi
     middleware/     -- cookie sesi dan peran
-    jobs/           -- pencadangan bulanan, jadwal akhir bulan 02.00 WIB, verifikasi, retensi
-    jobs/kodenara.js -- tarik artikel tips KodeNara 03.00 WIB (lihat 4.4)
-  tests/            -- node --test
+    jobs/           -- pencadangan bulanan (akhir bulan 02.00 WIB), verifikasi, retensi, pemulihan
+    jobs/kodenara.js -- tarik artikel tips KodeNara 03.00 WIB (lihat 4.6)
+    bin/            -- CLI: buat-admin, cadangan, pulih, konten-kodenara, periksa-produksi, impor-eppgbm
+  tests/            -- node --test (29 berkas uji)
 klien/
   src/
-    antarmuka/      -- halaman dan komponen
-    logika/         -- mesin sinkron, draf formulir
+    antarmuka/      -- halaman dan komponen (layar petugas lazy-loaded)
+    logika/         -- mesin sinkron, draf formulir, rentang, waktu, aksesibilitas, rute
     penyimpanan/    -- IndexedDB (Dexie), antrean sinkron
     jaringan/       -- permintaan HTTP, cookie sesi, ulang coba
 database/
   schema.sql
-  migrasi/
+  migrasi/          -- 001–013 (idempoten)
 ```
 
 Satu aturan: `routes/` tidak boleh menyentuh SQL, dan `klien/` tidak boleh
@@ -215,24 +219,34 @@ Dihitung di server saat pengukuran diterima, lalu dikirim balik ke tablet.
 Alasan: rumus dan acuan bisa berubah. Bila rumus ada di tablet, perubahan mengharuskan
 pembaruan aplikasi. Dengan menghitung di server, mengganti acuan tidak menyentuh klien.
 
-MVP memakai **persen median BB/U** (PRD Bagian 7.1). Kolom z-skor tetap ada di skema,
-dibiarkan kosong. Bentuknya:
+Sejak migrasi e-PPGBM, penilaian utama memakai **z-skor WHO 2006** untuk tiga
+indikator: BB/U, TB/U, dan BB/TB (`domain/status_who.js`, tabel LMS di
+`domain/acuan/who2006.json`). Nilainya disimpan di
+`z_berat_umur`/`z_tinggi_umur`/`z_berat_tinggi` dan
+`status_bb_u`/`status_tb_u`/`status_bb_tb`, dengan `sumber_z = 'WHO 2006'`.
 
-```
-persen_median = berat_kg / median_berat_umur(usia_bulan, jenis_kelamin) × 100
-```
+Persen median BB/U tetap dihitung dan disimpan (`persen_median`, `status_gizi`)
+sebagai indikator lama/KMS; rekap tetap menampilkannya bila baris lama belum
+punya status WHO. Karena perhitungan hanya di server, mengganti acuan tidak
+menyentuh klien.
 
-Acuan yang dipakai dicatat pada kolom `sumber_status`, agar bila acuan berubah,
-riwayat lama tetap bisa dijelaskan.
+Batas kelas mengikuti e-PPGBM (lihat `docs/VALIDASI-KLINIS.md`):
 
-Klasifikasi mengikuti KMS kertas yang sudah kader kenal:
+| Indikator | Batas |
+|-----------|-------|
+| BB/U | < -3 sangat kurang, < -2 kurang, ≤ +1 normal, > +1 risiko lebih |
+| TB/U | < -3 sangat pendek, < -2 pendek, selain itu normal |
+| BB/TB | > +3 obesitas, > +2 gizi lebih, > +1 risiko gizi lebih, ≥ -2 gizi baik, ≥ -3 gizi kurang, selain itu gizi buruk |
 
-| Persen median | Status |
-|---------------|--------|
-| ≥ 80% | Gizi baik |
-| 70–80% | Gizi kurang |
-| 60–70% | Gizi buruk |
-| < 60% | Gizi buruk (berat) |
+Baris hasil impor e-PPGBM membawa status dari berkas dan **tidak dihitung ulang**
+saat validasi. Panjang badan dikoreksi 0,7 cm bila posisi ukur tidak sesuai usia
+(berdiri < 24 bulan atau terlentang ≥ 24 bulan), sama seperti e-PPGBM.
+
+Impor tersedia dua jalur dengan parser yang sama (`server/src/domain/impor.js`):
+skrip `src/bin/impor-eppgbm.js` untuk migrasi awal dua berkas, dan
+`POST /impor` untuk unggahan admin desa. Keduanya memakai ID deterministik,
+sehingga unggahan ulang memperbarui baris yang sama. Unggahan bulan berikutnya
+mencocokkan balita lewat NIK, lalu nama + tanggal lahir.
 
 Nilai batas dan acuan disimpan di tabel `acuan_berat_umur`, **bukan** ditulis di kode.
 Bila ada koreksi, cukup ubah data.
@@ -297,21 +311,22 @@ sisanya wajib masuk, dan sebagian menambahkan syarat peran.
 
 | Rute | Akses | Berkas |
 |------|-------|--------|
-| `GET /sehat`, `GET /waktu` | publik | `app.js` |
+| `GET /sehat`, `GET /waktu`, `GET /metrik` | publik (`/metrik`: token / admin desa) | `app.js` |
 | `POST /masuk`, `GET /saya`, `POST /keluar` | publik / sesi | `routes/masuk.js` |
 | `GET /posyandu/publik` | publik | `routes/posyandu.js` |
 | `GET /konten-publik` | publik | `routes/konten.js` |
-| `POST /wali/cari`, `GET /wali/riwayat`, `POST /wali/keluar` | publik (nama + NIK anak; cookie `posyandu_wali` sendiri, 30 menit) | `routes/wali.js` |
+| `POST /wali/cari`, `GET /wali/riwayat`, `POST /wali/keluar` | publik (nama/NIK + tanggal lahir; cookie `posyandu_wali` sendiri, 30 menit) | `routes/wali.js` |
 | `GET/POST /sinkron` | sesi | `routes/sinkron.js` |
 | `GET /posyandu/semua`, `POST/PATCH/DELETE /posyandu/:id` | admin desa | `routes/posyandu.js` |
-| `GET/PATCH /akun-saya` | sesi (milik sendiri) | `routes/pengguna.js` |
-| `GET/POST/PATCH /pengguna` | admin desa | `routes/pengguna.js` |
+| `PATCH /akun-saya` | sesi (milik sendiri; admin boleh ubah akun lain) | `routes/pengguna.js` |
+| `GET/POST/PATCH/DELETE /pengguna` | admin desa | `routes/pengguna.js` |
 | `GET /konten-publik/semua`, `POST/PATCH/DELETE /konten-publik` | sesi (kader: hanya jadwal miliknya) | `routes/konten.js` |
 | `POST /konten-publik/:id/putuskan` | nakes, admin desa | `routes/konten.js` |
 | `GET /aktivitas` | admin desa | `routes/aktivitas.js` |
 | `GET /sesi`, `DELETE /sesi/:id` | admin desa | `routes/sesi.js` |
-| `GET /balita`, `/kunjungan`, `/validasi`, `/rekap`, `/kualitas`, `/ekspor.csv` | sesi, lingkup per peran | `routes/data.js`, `routes/laporan.js` |
-| `GET/POST /cadangan`, `POST /cadangan/:nama/pulihkan` | admin desa | `routes/cadangan.js` |
+| `GET/POST/PATCH/DELETE /balita`, `/kunjungan`, `/validasi`, `POST /validasi/semua`, `/rekap`, `/kualitas`, `/ekspor.csv` | sesi, lingkup per peran | `routes/data.js`, `routes/laporan.js` |
+| `POST /impor?nama=<berkas>[&pratinjau=1]` | admin desa | `routes/impor.js` |
+| `GET/POST /cadangan`, `POST /cadangan/:nama/pulihkan`, `POST /cadangan/pulihkan-unggah` | admin desa | `routes/cadangan.js` |
 
 Setiap rute baru **wajib** ditambahkan ke `JALUR_API` di `klien/vite.config.js`
 (proksi pengembangan) dan ke daftar API `klien/public/sw.js`.
@@ -327,7 +342,7 @@ cache service worker di produksi.
 | Sesi | Token di server; dikirim lewat cookie `HttpOnly` + header `X-Requested-With` (CSRF); bisa dicabut admin |
 | Kata sandi lupa | Tidak ada pemulihan mandiri; admin desa yang menyetel ulang |
 | Percobaan masuk | 5 kali gagal → kunci 15 menit + catat audit |
-| NIK | Dienkripsi; tidak ikut ekspor |
+| NIK | Dienkripsi AES-256-GCM; tidak ikut ekspor secara bawaan (opsional `nik=1` khusus admin desa, tercatat di `log_audit`) |
 | Transport | TLS (HTTPS) wajib |
 | Cadangan | Berkas terenkripsi; kunci terpisah dari berkas |
 | Audit | Setiap perubahan tercatat, tidak bisa diubah |
@@ -367,14 +382,14 @@ menyimpan nilai lama sehingga bisa ditelusuri.
 
 ## 7. Data
 
-Skema ada di `database/schema.sql`. Ringkas:
+Skema ada di `database/schema.sql` dan `database/migrasi/001–013` (15 tabel PostgreSQL). Ringkas:
 
 | Kelompok | Tabel |
 |----------|-------|
 | Identitas | `posyandu`, `kader`, `orang_tua`, `balita`, `balita_orang_tua` |
-| Layanan | `kunjungan`, `pengukuran`, `tindak_lanjut` |
+| Layanan | `kunjungan` (termasuk `kpsp`, `kelas_ibu_balita`, `mbg`), `pengukuran` (termasuk `lingkar_lengan_atas_cm`, `z_*`, `status_bb_u`, `status_tb_u`, `status_bb_tb`, `naik_berat_badan`), `tindak_lanjut` |
 | Sistem (server saja) | `pengguna`, `sesi_login`, `akses_wali` (sesi baca wali "Cek Perkembangan Anak", token hash, 30 menit), `log_audit`, `uji_cadangan` |
-| Acuan | `acuan_berat_umur` (median BB/U menurut usia dan jenis kelamin) |
+| Acuan & publik | `acuan_berat_umur` (median BB/U 0–60 bulan), `konten_publik` (jadwal, layanan, pengumuman, edukasi + `sumber_url`); tabel LMS WHO 2006 disimpan statis di `server/src/domain/acuan/who2006.json` |
 | Khusus tablet | `antrean_sinkron` (IndexedDB, bukan PostgreSQL) |
 
 Konvensi yang mengikat: `id` UUID dibuat di klien; baris tidak dihapus fisik;
@@ -398,20 +413,20 @@ dengan basis data ujian untuk bagian `db/`.
 
 ## 9. Yang belum diputuskan
 
-| Hal | Keputusan dari | Batas |
-|-----|----------------|-------|
-| Pustaka grafik untuk KMS | Tim pengembang | Minggu 3 |
-| Penyedia hosting dan domain | Tim dan desa | Sebelum minggu 3 |
+| Hal | Keputusan dari | Status |
+|-----|----------------|--------|
+| Pengesahan acuan pertumbuhan, z-skor WHO 2006, batas usia, dan rentang ukur (`docs/VALIDASI-KLINIS.md`) | Tenaga kesehatan | Menunggu tanda tangan nakes |
+| Retensi `log_audit` (saat ini tidak dipangkas) | Admin desa dan tim | Belum ditetapkan |
 
 ## 10. Kerangka yang dipakai
 
 | Lapisan | Pilihan |
 |---------|---------|
 | Basis data | PostgreSQL 14+ |
-| API | Express 5 + `pg` (SQL tulis tangan), `helmet`, `@node-rs/argon2` |
+| API | Express 5 + `pg` (SQL tulis tangan), `helmet`, `@node-rs/argon2`, `xlsx` (parser impor e-PPGBM) |
 | Klien | React 18 + Vite + Tailwind CSS v4 |
-| Penyimpanan lokal | Dexie.js (IndexedDB) |
-| Grafik KMS | Chart.js |
+| Penyimpanan lokal | Dexie.js (IndexedDB, khusus peran kader) |
+| Grafik pertumbuhan | SVG interaktif murni (tanpa pustaka grafik eksternal) |
 | Enkripsi | AES-256-GCM (`node:crypto`) untuk NIK dan berkas cadangan |
 | Uji | `node --test` (server), Vitest (klien) |
 

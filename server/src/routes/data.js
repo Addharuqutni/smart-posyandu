@@ -7,6 +7,7 @@ const { siapkan } = require('../domain/tabel')
 const { ubah, hapus, sisip, tulisTerotorisasi } = require('../domain/repositori')
 const { enkripsi, dekripsi } = require('../domain/rahasia')
 const { hitung, acuanTersedia, ACUAN_MAKS_BULAN } = require('../domain/status_gizi')
+const { hitungStatusWho, naikBeratBadan } = require('../domain/status_who')
 const { lahirDiterima } = require('../domain/usia')
 const { hapusBalita } = require('../domain/balita')
 
@@ -35,11 +36,14 @@ function rapikanBaris(baris) {
 /** NIK asli hanya ikut untuk admin desa; kader cukup tahu keberadaannya. */
 function tandaiNik(baris, denganNik = false) {
   const nik = dekripsi(baris.nik)
-  const ada = /^\d{16}$/.test(String(nik ?? ''))
+  const teks = String(nik ?? '')
+  const lengkap = /^\d{16}$/.test(teks)
+  const ada = lengkap || /^\d{10}$/.test(teks)
   return {
     ...rapikanBaris(baris),
-    ...(denganNik && ada ? { nik } : {}),
+    ...(denganNik && ada ? { nik: teks } : {}),
     nik_ada: ada,
+    nik_lengkap: lengkap,
   }
 }
 const Nakes = butuhPeran('nakes')
@@ -51,7 +55,7 @@ function posyanduKader(pengguna) {
 /** Wali balita, kontak utama lebih dulu. */
 async function waliUntuk(idBalita) {
   return banyak(
-    `SELECT ot.id, ot.nama_lengkap, ot.nomor_kontak, ot.alamat,
+    `SELECT ot.id, ot.nama_lengkap, ot.nomor_kontak, ot.alamat, ot.rt_rw,
             bot.hubungan, bot.kontak_utama
      FROM balita_orang_tua bot
      JOIN orang_tua ot ON ot.id = bot.orang_tua_id
@@ -72,7 +76,7 @@ async function waliUntuk(idBalita) {
 async function waliBanyak(ids) {
   if (!ids.length) return new Map()
   const baris = await banyak(
-    `SELECT bot.balita_id, ot.id, ot.nama_lengkap, ot.nomor_kontak, ot.alamat,
+    `SELECT bot.balita_id, ot.id, ot.nama_lengkap, ot.nomor_kontak, ot.alamat, ot.rt_rw,
             bot.hubungan, bot.kontak_utama
      FROM balita_orang_tua bot
      JOIN orang_tua ot ON ot.id = bot.orang_tua_id
@@ -116,19 +120,15 @@ router.get('/balita', butuhLogin, async (minta, balas) => {
     syarat += ` AND posyandu_id = $${nilai.length}`
   }
 
-  // Jumlah keseluruhan dengan syarat yang sama, supaya layar admin bisa
-  // menampilkan "200 dari 3000" dan tahu ada halaman berikutnya.
-  const jumlah = await satu(
-    `SELECT COUNT(*)::int AS n FROM balita WHERE ${syarat}`,
-    nilai,
-  )
-
-  nilai.push(batas, offset)
-  const baris = await banyak(
-    `SELECT * FROM balita WHERE ${syarat}
-     ORDER BY nama_lengkap LIMIT $${nilai.length - 1} OFFSET $${nilai.length}`,
-    nilai,
-  )
+  // Jumlah keseluruhan + halaman berjalan paralel (1 putaran pool, bukan 2).
+  const [jumlah, baris] = await Promise.all([
+    satu(`SELECT COUNT(*)::int AS n FROM balita WHERE ${syarat}`, nilai),
+    banyak(
+      `SELECT * FROM balita WHERE ${syarat}
+       ORDER BY nama_lengkap LIMIT $${nilai.length + 1} OFFSET $${nilai.length + 2}`,
+      [...nilai, batas, offset],
+    ),
+  ])
   const petaWali = await waliBanyak(baris.map((b) => b.id))
   const denganNik = minta.pengguna.peran === 'admin_desa'
   const keluaran = baris.map((b) => ({ ...tandaiNik(b, denganNik), wali: petaWali.get(b.id) ?? [] }))
@@ -151,6 +151,9 @@ router.get('/posyandu', butuhLogin, async (minta, balas) => {
 })
 
 router.get('/balita/:id', butuhLogin, async (minta, balas) => {
+  if (!POLA_UUID.test(minta.params.id)) {
+    return balas.status(422).json({ detail: 'id_tidak_sah' })
+  }
   const baris = await satu(
     `SELECT * FROM balita WHERE id = $1 AND dihapus_pada IS NULL`,
     [minta.params.id],
@@ -190,8 +193,11 @@ function waliSah(w) {
   const hubungan = ['ibu_kandung', 'ayah_kandung', 'wali'].includes(w.hubungan) ? w.hubungan : null
   const nomorKontak = teksPendek(w.nomor_kontak, 40)
   const alamat = teksPendek(w.alamat, 255)
-  if (!nama || !hubungan || nomorKontak === 'SALAH' || alamat === 'SALAH') return null
-  return { nama_lengkap: nama, hubungan, nomor_kontak: nomorKontak, alamat }
+  const rtRw = teksPendek(w.rt_rw, 20)
+  if (!nama || !hubungan || nomorKontak === 'SALAH' || alamat === 'SALAH' || rtRw === 'SALAH') {
+    return null
+  }
+  return { nama_lengkap: nama, hubungan, nomor_kontak: nomorKontak, alamat, rt_rw: rtRw }
 }
 
 /** Wali utama: perbarui bila ada, buat bila balita lama belum punya relasi. */
@@ -210,6 +216,7 @@ async function tulisWali(klien, idBalita, wali, metadata) {
       nama_lengkap: wali.nama_lengkap,
       nomor_kontak: wali.nomor_kontak,
       alamat: wali.alamat,
+      rt_rw: wali.rt_rw,
       terjadi_pada: sekarang,
     }, { ...meta, terjadiPada: sekarang })
     await ubah('balita_orang_tua', lama.relasi_id, {
@@ -225,6 +232,7 @@ async function tulisWali(klien, idBalita, wali, metadata) {
     nama_lengkap: wali.nama_lengkap,
     nomor_kontak: wali.nomor_kontak,
     alamat: wali.alamat,
+    rt_rw: wali.rt_rw,
     terjadi_pada: sekarang,
   }, meta)
   await sisip('balita_orang_tua', {
@@ -256,6 +264,7 @@ async function sisipBersamaWali(nilaiBalita, wali, metadata) {
       nama_lengkap: wali.nama_lengkap,
       nomor_kontak: wali.nomor_kontak,
       alamat: wali.alamat,
+      rt_rw: wali.rt_rw,
       terjadi_pada: sekarang,
     }, meta)
     await sisip('balita_orang_tua', {
@@ -297,7 +306,7 @@ router.post('/balita', Admin, async (minta, balas) => {
  * CHECK/NUMERIC di PostgreSQL. POST sudah ketat; PATCH harus sama ketat.
  * @returns {{nilai:object}|{salah:string}}
  */
-function nilaiBalitaSah(b) {
+function nilaiBalitaSah(b, nikTersimpan = null) {
   const nilai = {}
   if (b.posyandu_id !== undefined) {
     if (typeof b.posyandu_id !== 'string' || !POLA_UUID.test(b.posyandu_id)) return { salah: 'muatan_tidak_sah' }
@@ -323,9 +332,12 @@ function nilaiBalitaSah(b) {
   if (b.nik !== undefined) {
     // NIK wajib untuk membedakan nama balita kembar di Cek Perkembangan Anak.
     // Baris lama yang belum punya NIK tetap bisa disunting field lain, tetapi
-    // NIK tidak boleh dikosongkan lagi.
-    if (typeof b.nik !== 'string' || !POLA_NIK.test(b.nik)) return { salah: 'nik_wajib_16_digit' }
-    nilai.nik = b.nik
+    // NIK tidak boleh dikosongkan lagi. Empat balita hasil impor e-PPGBM hanya
+    // punya 10 digit; NIK itu boleh dipertahankan asalkan tidak berubah.
+    const teksNik = typeof b.nik === 'string' ? b.nik.trim() : ''
+    const legacy = /^\d{10}$/.test(teksNik) && teksNik === String(nikTersimpan ?? '')
+    if (!POLA_NIK.test(teksNik) && !legacy) return { salah: 'nik_wajib_16_digit' }
+    nilai.nik = teksNik
   }
   // Angka: kosong -> null; selain angka wajar -> tolak (bukan 500).
   // Batasnya beda per satuan: berat lahir (kg) maks 40, panjang lahir (cm)
@@ -346,8 +358,12 @@ function nilaiBalitaSah(b) {
 }
 
 router.patch('/balita/:id', Admin, async (minta, balas) => {
+  if (!POLA_UUID.test(minta.params.id)) {
+    return balas.status(422).json({ detail: 'id_tidak_sah' })
+  }
   const b = minta.body || {}
-  const { nilai, salah } = nilaiBalitaSah(b)
+  const lama = await satu(`SELECT nik FROM balita WHERE id = $1 AND dihapus_pada IS NULL`, [minta.params.id])
+  const { nilai, salah } = nilaiBalitaSah(b, dekripsi(lama?.nik))
   const wali = b.wali === undefined ? null : waliSah(b.wali)
   if (salah || (b.wali !== undefined && !wali)) return balas.status(422).json({ detail: salah ?? 'muatan_tidak_sah' })
   if (Object.keys(nilai).length === 0 && !wali) {
@@ -374,6 +390,9 @@ router.patch('/balita/:id', Admin, async (minta, balas) => {
 })
 
 router.delete('/balita/:id', Admin, async (minta, balas) => {
+  if (!POLA_UUID.test(minta.params.id)) {
+    return balas.status(422).json({ detail: 'id_tidak_sah' })
+  }
   const metadata = { penggunaId: minta.pengguna.id, idPerangkat: 'server', ip: minta.ip }
   const berhasil = await transaksi(
     (klien) => hapusBalita(klien, minta.params.id, { ...metadata, klien }),
@@ -443,19 +462,18 @@ router.get('/validasi', butuhPeran('nakes', 'admin_desa'), async (minta, balas) 
   }
   const syarat = where.join(' AND ')
 
-  const jumlah = await satu(
-    `SELECT COUNT(*)::int AS n FROM kunjungan k WHERE ${syarat}`,
-    nilai,
-  )
-  const baris = await banyak(
-    `SELECT k.*, b.nama_lengkap AS nama_balita, b.jenis_kelamin, b.tanggal_lahir
-     FROM kunjungan k
-     JOIN balita b ON b.id = k.balita_id
-     WHERE ${syarat}
-     ORDER BY k.tanggal_kunjungan
-     LIMIT $${nilai.length + 1} OFFSET $${nilai.length + 2}`,
-    [...nilai, batas, offset],
-  )
+  const [jumlah, baris] = await Promise.all([
+    satu(`SELECT COUNT(*)::int AS n FROM kunjungan k WHERE ${syarat}`, nilai),
+    banyak(
+      `SELECT k.*, b.nama_lengkap AS nama_balita, b.jenis_kelamin, b.tanggal_lahir
+       FROM kunjungan k
+       JOIN balita b ON b.id = k.balita_id
+       WHERE ${syarat}
+       ORDER BY k.tanggal_kunjungan
+       LIMIT $${nilai.length + 1} OFFSET $${nilai.length + 2}`,
+      [...nilai, batas, offset],
+    ),
+  ])
   const ids = baris.map((b) => b.id)
   const ukur = ids.length
     ? await banyak(
@@ -475,6 +493,9 @@ router.get('/validasi', butuhPeran('nakes', 'admin_desa'), async (minta, balas) 
 })
 
 router.post('/kunjungan/:id/validasi', Nakes, async (minta, balas, lanjut) => {
+  if (!POLA_UUID.test(minta.params.id)) {
+    return balas.status(422).json({ detail: 'id_tidak_sah' })
+  }
   const metadata = {
     penggunaId: minta.pengguna.id,
     idPerangkat: 'server',
@@ -503,7 +524,10 @@ router.post('/kunjungan/:id/validasi', Nakes, async (minta, balas, lanjut) => {
         `SELECT * FROM pengukuran WHERE kunjungan_id = $1 AND dihapus_pada IS NULL`,
         [minta.params.id],
       )
-      if (ukur && !ukur.status_gizi) {
+      // Baris hasil impor e-PPGBM sudah punya status sendiri; jangan ditimpa
+      // status persen median yang lebih kasar.
+      const sudahDinilai = Boolean(ukur && (ukur.status_bb_u || ukur.status_tb_u || ukur.status_bb_tb))
+      if (ukur && !ukur.status_gizi && !sudahDinilai) {
         // acuanTersedia() membatasi pencarian ke baris acuan yang memang terisi.
         // Usia 61-84 bulan tidak punya median, jadi jangan dikira gizi baik.
         const adaAcuan = acuanTersedia(kunjungan.usia_bulan)
@@ -530,6 +554,33 @@ router.post('/kunjungan/:id/validasi', Nakes, async (minta, balas, lanjut) => {
             sumber_status: 'acuan_tidak_tersedia',
           }, meta)
         }
+      }
+      // z-skor WHO 2006: hanya untuk baris yang belum punya status e-PPGBM.
+      if (ukur && !sudahDinilai) {
+        const b = await satuDi(
+          `SELECT jenis_kelamin, tanggal_lahir FROM balita WHERE id = $1`,
+          [kunjungan.balita_id],
+        )
+        const sebelumnya = await satuDi(
+          `SELECT p.berat_kg FROM kunjungan k
+           JOIN pengukuran p ON p.kunjungan_id = k.id AND p.dihapus_pada IS NULL
+           WHERE k.balita_id = $1 AND k.dihapus_pada IS NULL
+             AND k.tanggal_kunjungan < $2
+           ORDER BY k.tanggal_kunjungan DESC LIMIT 1`,
+          [kunjungan.balita_id, kunjungan.tanggal_kunjungan],
+        )
+        const who = hitungStatusWho({
+          jenisKelamin: b?.jenis_kelamin,
+          tanggalLahir: b?.tanggal_lahir,
+          tanggalKunjungan: kunjungan.tanggal_kunjungan,
+          beratKg: ukur.berat_kg,
+          tinggiCm: ukur.tinggi_cm,
+          caraUkur: ukur.cara_ukur_tinggi,
+        })
+        await tulisTerotorisasi('pengukuran', ukur.id, {
+          ...who,
+          naik_berat_badan: naikBeratBadan(ukur.berat_kg, sebelumnya?.berat_kg),
+        }, meta)
       }
       return satuDi(`SELECT * FROM kunjungan WHERE id = $1`, [minta.params.id])
     })
@@ -565,10 +616,16 @@ router.post('/validasi/semua', butuhPeran('nakes', 'admin_desa'), async (minta, 
   // Tombol ini menjanjikan "yang sedang ditampilkan filter", dan daftar
   // validasi memang disaring per Posyandu; tanpa ini seluruh desa tervalidasi.
   const posyanduId = String(minta.body?.posyandu_id ?? '').trim()
-  if (posyanduId) cari += ` AND k.posyandu_id = ${tandai(posyanduId)}::uuid`
+  if (posyanduId) {
+    if (!POLA_UUID.test(posyanduId)) {
+      return balas.status(422).json({ detail: 'posyandu_tidak_sah' })
+    }
+    cari += ` AND k.posyandu_id = ${tandai(posyanduId)}::uuid`
+  }
 
   try {
-    const hasil = await kueri(
+    const hasil = await transaksi(async (klien) => {
+    const massal = await klien.query(
       `WITH kandidat AS (
          SELECT k.id, k.balita_id, k.usia_bulan, b.jenis_kelamin,
                 p.id AS ukur_id, p.berat_kg
@@ -625,6 +682,7 @@ router.post('/validasi/semua', butuhPeran('nakes', 'admin_desa'), async (minta, 
             id_perangkat = 'server'
         FROM nilai_gizi n
         WHERE p.id = n.ukur_id AND p.status_gizi IS NULL
+          AND p.status_bb_u IS NULL AND p.status_tb_u IS NULL AND p.status_bb_tb IS NULL
           AND n.id IN (SELECT id FROM selesai)
         RETURNING p.id, p.sumber_status
        ),
@@ -650,11 +708,80 @@ router.post('/validasi/semua', butuhPeran('nakes', 'admin_desa'), async (minta, 
                 ${ip}::text, ${sekarang}::timestamptz, now()
          FROM ukur_baru u
        )
-       SELECT COUNT(*)::int AS n FROM selesai`,
+       SELECT COUNT(*)::int AS n, COALESCE(array_agg(id), '{}'::uuid[]) AS ids FROM selesai`,
       param,
     )
+    // Baris yang baru divalidasi di transaksi ini dan belum punya status WHO/e-PPGBM
+    // dihitung z-skor WHO di Node: interpolasi LMS tidak masuk akal ditulis sebagai
+    // SQL. Baris e-PPGBM dan kunjungan lama yang sudah divalidasi tidak disentuh.
+    const idsSelesai = massal?.rows?.[0]?.ids ?? []
+    const perlu = idsSelesai.length
+      ? await klien.query(
+          `SELECT p.id, p.berat_kg, p.tinggi_cm, p.cara_ukur_tinggi,
+                  b.jenis_kelamin, b.tanggal_lahir, k.tanggal_kunjungan, k.balita_id
+           FROM kunjungan k
+           JOIN balita b ON b.id = k.balita_id
+           JOIN pengukuran p ON p.kunjungan_id = k.id AND p.dihapus_pada IS NULL
+           WHERE k.id = ANY($1::uuid[])
+             AND p.status_bb_u IS NULL
+             AND p.status_tb_u IS NULL AND p.status_bb_tb IS NULL`,
+          [idsSelesai],
+        )
+      : { rows: [] }
+    const { hitungStatusWho, naikBeratBadan } = require('../domain/status_who')
+    for (const u of perlu.rows) {
+      const sebelum = await klien.query(
+        `SELECT p.berat_kg FROM kunjungan k
+         JOIN pengukuran p ON p.kunjungan_id = k.id AND p.dihapus_pada IS NULL
+         WHERE k.balita_id = $1 AND k.dihapus_pada IS NULL
+           AND k.tanggal_kunjungan < $2
+         ORDER BY k.tanggal_kunjungan DESC LIMIT 1`,
+        [u.balita_id, u.tanggal_kunjungan],
+      )
+      const who = hitungStatusWho({
+        jenisKelamin: u.jenis_kelamin,
+        tanggalLahir: u.tanggal_lahir,
+        tanggalKunjungan: u.tanggal_kunjungan,
+        beratKg: u.berat_kg,
+        tinggiCm: u.tinggi_cm,
+        caraUkur: u.cara_ukur_tinggi,
+      })
+      const naik = naikBeratBadan(u.berat_kg, sebelum.rows[0]?.berat_kg)
+      await klien.query(
+        `UPDATE pengukuran SET z_berat_umur = $1, z_tinggi_umur = $2,
+           z_berat_tinggi = $3, status_bb_u = $4, status_tb_u = $5,
+           status_bb_tb = $6, naik_berat_badan = $7, sumber_z = $8,
+           diperbarui_pada = now()
+         WHERE id = $9`,
+        [
+          who.z_berat_umur, who.z_tinggi_umur, who.z_berat_tinggi,
+          who.status_bb_u, who.status_tb_u, who.status_bb_tb,
+          naik, who.sumber_z, u.id,
+        ],
+      )
+      await klien.query(
+        `INSERT INTO log_audit
+           (id, pengguna_id, id_perangkat, nama_tabel, id_baris, aksi,
+            nilai_lama, nilai_baru, alamat_ip, terjadi_pada, diterima_pada)
+         VALUES (gen_random_uuid(), $1, 'server', 'pengukuran', $2, 'ubah',
+                 '{"status_bb_u":null}'::jsonb, $3, $4, now(), now())`,
+        [
+          minta.pengguna.id, u.id,
+          JSON.stringify({
+            status_bb_u: who.status_bb_u, status_tb_u: who.status_tb_u,
+            status_bb_tb: who.status_bb_tb, z_berat_umur: who.z_berat_umur,
+            z_tinggi_umur: who.z_tinggi_umur, z_berat_tinggi: who.z_berat_tinggi,
+            naik_berat_badan: naik, sumber_z: who.sumber_z,
+          }),
+          minta.ip ?? null,
+        ],
+      )
+    }
+    return { divalidasi: massal?.rows?.[0]?.n ?? 0, who: perlu.rows.length }
+    })
     balas.json({
-      divalidasi: hasil?.rows?.[0]?.n ?? 0,
+      divalidasi: hasil?.divalidasi ?? 0,
+      dihitung_z: hasil?.who ?? 0,
       waktu_server: param[1],
     })
   } catch (salah) {
@@ -663,20 +790,42 @@ router.post('/validasi/semua', butuhPeran('nakes', 'admin_desa'), async (minta, 
 })
 
 
-router.post('/kunjungan/:id/tindak_lanjut', Nakes, async (minta, balas) => {
+const JENIS_TINDAK_LANJUT = ['pmt', 'rujukan', 'imunisasi', 'edukasi']
+
+router.post('/kunjungan/:id/tindak_lanjut', Nakes, async (minta, balas, lanjut) => {
+  if (!POLA_UUID.test(minta.params.id)) {
+    return balas.status(422).json({ detail: 'id_tidak_sah' })
+  }
   const { jenis, isi, tanggal_tindak_lanjut } = minta.body || {}
-  if (!jenis || !isi) return balas.status(422).json({ detail: 'muatan_tidak_lengkap' })
-  const baris = await sisip('tindak_lanjut', {
-    id: require('crypto').randomUUID(),
-    kunjungan_id: minta.params.id,
-    petugas_id: minta.pengguna.id,
-    jenis,
-    isi,
-    tanggal_tindak_lanjut: tanggal_tindak_lanjut ?? null,
-    selesai: false,
-    terjadi_pada: new Date().toISOString(),
-  }, { penggunaId: minta.pengguna.id, idPerangkat: 'server', ip: minta.ip })
-  balas.status(201).json(baris)
+  const teksIsi = typeof isi === 'string' ? isi.trim() : ''
+  if (!jenis || !teksIsi) return balas.status(422).json({ detail: 'muatan_tidak_lengkap' })
+  if (!JENIS_TINDAK_LANJUT.includes(jenis)) {
+    return balas.status(422).json({ detail: 'jenis_tidak_sah' })
+  }
+  if (tanggal_tindak_lanjut != null && tanggal_tindak_lanjut !== '' &&
+      (typeof tanggal_tindak_lanjut !== 'string' || !POLA_TANGGAL.test(tanggal_tindak_lanjut))) {
+    return balas.status(422).json({ detail: 'tanggal_tidak_sah' })
+  }
+  try {
+    const ada = await satu(
+      `SELECT id FROM kunjungan WHERE id = $1 AND dihapus_pada IS NULL`,
+      [minta.params.id],
+    )
+    if (!ada) return balas.status(404).json({ detail: 'kunjungan_tidak_ditemukan' })
+    const baris = await sisip('tindak_lanjut', {
+      id: require('crypto').randomUUID(),
+      kunjungan_id: minta.params.id,
+      petugas_id: minta.pengguna.id,
+      jenis,
+      isi: teksIsi,
+      tanggal_tindak_lanjut: tanggal_tindak_lanjut || null,
+      selesai: false,
+      terjadi_pada: new Date().toISOString(),
+    }, { penggunaId: minta.pengguna.id, idPerangkat: 'server', ip: minta.ip })
+    balas.status(201).json(baris)
+  } catch (salah) {
+    lanjut(salah)
+  }
 })
 
 module.exports = router
