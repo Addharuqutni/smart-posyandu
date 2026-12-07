@@ -100,6 +100,8 @@ test('halaman wali bisa dibuka tamu, punya CTA, dan menampilkan riwayat', () => 
   assert.match(ui, /status_gizi_terakhir/)
   assert.match(ui, /waliTeks\(data\.balita\)/, 'nama wali ikut ditampilkan')
   assert.match(ui, /nama_ibu_kandung/, 'nama ibu kandung jadi cadangan')
+  assert.match(wali, /p\.lingkar_lengan_atas_cm/, 'LiLA ikut dikirim ke halaman wali')
+  assert.match(ui, /lingkar_lengan_atas_cm/, 'LiLA ditampilkan di halaman Cek Anak')
 })
 
 test('pencarian wali mencatat hasil tanpa data pribadi', () => {

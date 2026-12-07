@@ -1262,7 +1262,7 @@ dialog::backdrop {
   .lencana-status.aktif {
     background: var(--color-hijau-100);
     border-color: var(--color-hijau-100);
-    color: var(--color-hijau-800);
+    color: var(--teks-aksen, var(--color-hijau-800));
   }
 
   .lencana-gizi.gizi_kurang,

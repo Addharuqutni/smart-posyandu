@@ -173,7 +173,7 @@ router.get('/wali/riwayat', async (minta, balas) => {
   const [baris, wali] = await Promise.all([
     banyak(
       `SELECT k.tanggal_kunjungan, k.usia_bulan, k.status_kehadiran,
-             p.berat_kg, p.tinggi_cm, p.lingkar_kepala_cm,
+             p.berat_kg, p.tinggi_cm, p.lingkar_kepala_cm, p.lingkar_lengan_atas_cm,
              p.status_gizi, p.status_bb_u, p.sumber_status
        FROM kunjungan k
        LEFT JOIN pengukuran p ON p.kunjungan_id = k.id AND p.dihapus_pada IS NULL
