@@ -24,7 +24,7 @@ const KOSONG = {
 const LABEL_KELAMIN = { perempuan: 'Perempuan', 'laki-laki': 'Laki-laki' }
 
 /** Kelola data balita terdaftar: daftar, tambah, sunting, nonaktifkan (F-04). */
-export default function KelolaBalita({ sesi }) {
+export default function KelolaBalita({ sesi, saatRiwayat }) {
   const [daftar, setDaftar] = useState([])
   const [cari, setCari] = useState('')
   const [isi, setIsi] = useState(KOSONG)
@@ -771,6 +771,13 @@ export default function KelolaBalita({ sesi }) {
                         <button
                           type="button"
                           className="sekunder"
+                          onClick={() => saatRiwayat?.(b)}
+                        >
+                          Riwayat
+                        </button>
+                        <button
+                          type="button"
+                          className="sekunder ml-1.5"
                           onClick={() => bukaSunting(b)}
                         >
                           Sunting

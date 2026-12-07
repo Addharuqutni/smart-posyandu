@@ -42,19 +42,22 @@ describe('layarDari', () => {
     expect(layarDari('/app/laporan', undefined, { nama: 'publik' })).toEqual({ nama: 'publik' })
   })
 
-  it('riwayat tanpa muatan balita tidak dibuka dari tautan', () => {
-    expect(layarDari('#/riwayat', 'kader', BAWAAN_KADER)).toBe(BAWAAN_KADER)
+  it('riwayat dibuka langsung dari URL ber-id (boleh dibagikan)', () => {
+    const id = '00000000-0000-4000-8000-000000000001'
+    expect(layarDari(`/app/riwayat/${id}`, 'kader', BAWAAN_KADER)).toEqual({
+      nama: 'riwayat',
+      balita: { id },
+    })
+    // Admin desa juga boleh; nakes tidak.
+    expect(layarDari(`/app/riwayat/${id}`, 'admin_desa', BAWAAN_ADMIN).nama).toBe('riwayat')
+    expect(layarDari(`/app/riwayat/${id}`, 'nakes', BAWAAN_NAKES)).toBe(BAWAAN_NAKES)
+    // Tanpa id, kembali ke bawaan.
+    expect(layarDari('/app/riwayat', 'kader', BAWAAN_KADER).nama).toBe('riwayat')
   })
 
-  it('riwayat dibuka bila muatan balita ikut di history.state', () => {
-    const balita = { id: 'b-1', nama_lengkap: 'Balita Uji' }
-    expect(layarDari('/app/riwayat', 'kader', BAWAAN_KADER, { balita })).toEqual({
-      nama: 'riwayat',
-      balita,
-    })
-    // Tanpa muatan tetap ditolak, dan peran lain tak boleh memakainya.
-    expect(layarDari('/app/riwayat', 'kader', BAWAAN_KADER)).toBe(BAWAAN_KADER)
-    expect(layarDari('/app/riwayat', 'nakes', BAWAAN_NAKES, { balita })).toBe(BAWAAN_NAKES)
+  it('jalurDari menulis id balita ke URL riwayat', () => {
+    expect(jalurDari({ nama: 'riwayat', balita: { id: 'b-1' } })).toBe('/app/riwayat/b-1')
+    expect(jalurDari({ nama: 'riwayat' })).toBe('/app/beranda')
   })
 
   it('setiap nama layar sah dibuka minimal satu peran', () => {
@@ -62,7 +65,7 @@ describe('layarDari', () => {
       const pemilik = [undefined, 'kader', 'nakes', 'admin_desa'].filter((p) => bolehDibuka(nama, p))
       expect(pemilik.length, nama).toBeGreaterThanOrEqual(1)
     }
-    // 'konten' sengaja dipakai ketiga peran; 'catat'/'riwayat' hanya kader.
+    // 'konten' sengaja dipakai ketiga peran; 'catat' hanya kader.
     expect(['kader', 'nakes', 'admin_desa'].filter((p) => bolehDibuka('konten', p))).toHaveLength(3)
     expect(['nakes', 'admin_desa'].filter((p) => bolehDibuka('catat', p))).toHaveLength(0)
   })

@@ -246,6 +246,11 @@ export function detailBalita(id) {
   return minta(`/balita/${encodeURIComponent(id)}`)
 }
 
+/** Kunjungan satu balita (urut lama→baru), untuk riwayat admin yang tanpa Dexie. */
+export function kunjunganBalita(id, batas = 500) {
+  return minta(`/kunjungan?balita_id=${encodeURIComponent(id)}&batas=${batas}`)
+}
+
 export function buatBalita(muatan) {
   return minta('/balita', { metode: 'POST', isi: muatan })
 }

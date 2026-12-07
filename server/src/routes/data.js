@@ -393,10 +393,19 @@ router.get('/kunjungan', butuhLogin, async (minta, balas) => {
     nilai.push(pos)
     syarat += ` AND k.posyandu_id = $${nilai.length}`
   }
+  // Riwayat satu balita: tanpa ini klien hanya bisa menyaring 200 kunjungan
+  // terakhir seluruh posyandu, sehingga riwayat lama hilang.
+  if (minta.query.balita_id) {
+    if (!POLA_UUID.test(String(minta.query.balita_id))) {
+      return balas.status(422).json({ detail: 'balita_id_tidak_sah' })
+    }
+    nilai.push(minta.query.balita_id)
+    syarat += ` AND k.balita_id = $${nilai.length}`
+  }
   nilai.push(Math.min(Math.max(Number(minta.query.batas) || 200, 1), 500))
   const baris = await banyak(
     `SELECT k.* FROM kunjungan k WHERE ${syarat}
-     ORDER BY k.tanggal_kunjungan DESC LIMIT $${nilai.length}`,
+     ORDER BY k.tanggal_kunjungan ASC LIMIT $${nilai.length}`,
     nilai,
   )
   const ids = baris.map((b) => b.id)

@@ -378,7 +378,7 @@ export default function Aplikasi() {
         sesi={sesi}
         balita={layar.balita}
         versiData={versiData}
-        kembali={() => pindah({ nama: 'beranda' })}
+        kembali={() => pindah({ nama: peran === 'admin_desa' ? 'balita' : 'beranda' })}
         setelahUbah={async () => {
           await perbaruiAntrean(sesi.pengguna.id)
           jalankan()
@@ -399,7 +399,12 @@ export default function Aplikasi() {
   } else if (layar.nama === 'validasi') {
     isi = <Validasi sesi={sesi} />
   } else if (layar.nama === 'balita') {
-    isi = <KelolaBalita sesi={sesi} />
+    isi = (
+      <KelolaBalita
+        sesi={sesi}
+        saatRiwayat={(balita) => pindah({ nama: 'riwayat', balita })}
+      />
+    )
   } else if (layar.nama === 'posyandu') {
     isi = <KelolaPosyandu />
   } else if (layar.nama === 'konten') {

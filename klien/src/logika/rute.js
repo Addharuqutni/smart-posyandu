@@ -28,17 +28,18 @@ export const LAYAR_SAH = [
   'log',
 ]
 
-// Riwayat butuh objek balita yang tidak ikut ditulis ke URL. Menempel hash ini
-// tidak boleh merender layar kosong, jadi diarahkan ke layar bawaan.
-// ponytail: bila riwayat perlu dibagikan sebagai tautan, susulkan id balita di
-// hash (#/riwayat/<id>) lalu ambil dari IndexedDB.
-const BUTUH_MUATAN = ['riwayat']
+// Riwayat bergantung pada satu balita, jadi id-nya ikut di URL agar tautan
+// bisa dibuka langsung dan bertahan setelah muat ulang.
+const AWALAN_RIWAYAT = '/app/riwayat/'
 
 /** Path URL untuk sebuah layar, mis. '/app/catat' atau '/app/login'. */
 export function jalurDari(layar) {
   if (layar.nama === 'publik') return '/'
   if (layar.nama === 'cek-anak') return '/cek-anak'
   if (layar.nama === 'masuk') return '/app/login'
+  if (layar.nama === 'riwayat') {
+    return layar.balita?.id ? `${AWALAN_RIWAYAT}${layar.balita.id}` : '/app/beranda'
+  }
   return `/app/${layar.nama}`
 }
 
@@ -47,12 +48,12 @@ export const hashDari = jalurDari
 
 /**
  * Layar dari URL (pathname atau hash warisan).
- * `bawaan` dipakai bila path kosong, tidak dikenal, milik peran lain,
- * atau butuh muatan (riwayat) — URL dirapikan kembali ke layar yang sah.
+ * `bawaan` dipakai bila path kosong, tidak dikenal, atau milik peran lain.
  */
 export function layarDari(lokasi, peran, bawaan, muatan) {
   const teks = String(lokasi || '').trim()
   let nama = ''
+  let balitaDariUrl = null
 
   if (teks.includes('#')) {
     // Dukung tautan hash warisan: #/konten, #/publik, atau #publik
@@ -64,16 +65,20 @@ export function layarDari(lokasi, peran, bawaan, muatan) {
     if (jalur === '/' || jalur === '/publik') nama = 'publik'
     else if (jalur === '/cek-anak') nama = 'cek-anak'
     else if (jalur === '/app/login' || jalur === '/masuk' || jalur === '/login') nama = 'masuk'
+    // /app/riwayat/<id>: id balita dibawa di URL, bukan hanya di history.state.
+    else if (jalur.startsWith(AWALAN_RIWAYAT)) {
+      const id = jalur.slice(AWALAN_RIWAYAT.length)
+      // Peran tetap diperiksa di bawah; id hanya memilih balita.
+      nama = 'riwayat'
+      if (id) balitaDariUrl = { ...(muatan?.balita ?? {}), id }
+    }
     else if (jalur.startsWith('/app/')) nama = jalur.slice(5)
     else if (jalur.startsWith('/')) nama = jalur.slice(1)
   }
 
   if (!nama || !LAYAR_SAH.includes(nama)) return bawaan
   if (!bolehDibuka(nama, peran)) return bawaan
-  // 'riwayat' hanya sah bila objek balita ikut tersimpan di history.state;
-  // tautan polos tanpa muatan tetap diarahkan ke layar bawaan.
-  if (BUTUH_MUATAN.includes(nama)) return muatan?.balita ? { nama, balita: muatan.balita } : bawaan
-  return { nama }
+  return balitaDariUrl ? { nama, balita: balitaDariUrl } : { nama }
 }
 
 /** Apakah peran ini boleh membuka layar tersebut (cermin navigasi). */
@@ -81,6 +86,6 @@ export function bolehDibuka(nama, peran) {
   if (!peran) return ['masuk', 'publik', 'cek-anak'].includes(nama)
   if (peran === 'kader') return ['beranda', 'baru', 'catat', 'riwayat', 'konten'].includes(nama)
   if (peran === 'nakes') return ['validasi', 'konten'].includes(nama)
-  if (peran === 'admin_desa') return ['balita', 'laporan', 'posyandu', 'pengguna', 'konten', 'log'].includes(nama)
+  if (peran === 'admin_desa') return ['balita', 'riwayat', 'laporan', 'posyandu', 'pengguna', 'konten', 'log'].includes(nama)
   return false
 }

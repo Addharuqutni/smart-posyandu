@@ -19,7 +19,7 @@ import { inisial } from '../logika/nama.js'
 import Ikon from './Ikon.jsx'
 import Bantuan from './Bantuan.jsx'
 import { BarisPetak, Kosong, Petak, Layar } from './Bersama.jsx'
-import { detailBalita, detailPosyandu } from '../jaringan/api.js'
+import { detailBalita, detailPosyandu, kunjunganBalita } from '../jaringan/api.js'
 
 const NAMA_BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -50,54 +50,70 @@ export function teksWali(wali, namaIbuKandung) {
 Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip)
 
 /** Riwayat ukur + grafik berat + sunting yang belum divalidasi (F-07, F-08). */
-export default function Riwayat({ sesi, balita, versiData = 0, kembali, setelahUbah }) {
+export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, setelahUbah }) {
+  // Admin desa membuka riwayat tanpa Dexie terisi, jadi data balita dan
+  // kunjungannya diambil dari server. Kader tetap memakai salinan lokal.
+  const [balita, setBalita] = useState(awal)
   const [baris, setBaris] = useState([])
-  const [wali, setWali] = useState(balita.wali ?? [])
-  const [ibuKandung, setIbuKandung] = useState(balita.nama_ibu_kandung ?? null)
+  const [wali, setWali] = useState(awal.wali ?? [])
+  const [ibuKandung, setIbuKandung] = useState(awal.nama_ibu_kandung ?? null)
   const [sunting, setSunting] = useState(null)
   const [galat, setGalat] = useState(null)
   const kanvas = useRef(null)
   const grafik = useRef(null)
 
   async function muat() {
-    let kunjungan
+    let kunjungan = []
+    let lokal = []
     try {
       kunjungan = await db.kunjungan
         .where('balita_id')
         .equals(balita.id)
         .filter((k) => !k.dihapus_pada)
         .toArray()
+      lokal = await waliBalita(balita.id)
     } catch {
-      // Gagal baca lokal bukan "belum ada kunjungan": menampilkan keadaan
-      // kosong di sini membuat kader mengira balita belum pernah diukur.
-      setGalat('Riwayat tidak bisa dibaca dari perangkat ini. Muat ulang aplikasi.')
-      return
+      // Dexie kosong/tak tersedia (admin desa tidak menyinkronkan data lokal).
+      // Bukan berarti "belum ada kunjungan"; server di bawah yang menjawab.
     }
-    kunjungan.sort((a, b) => a.tanggal_kunjungan.localeCompare(b.tanggal_kunjungan))
-    const lengkap = []
-    for (const k of kunjungan) {
+
+    let lengkap = []
+    for (const k of kunjungan.sort((a, b) =>
+      a.tanggal_kunjungan.localeCompare(b.tanggal_kunjungan))) {
       const ukur = await db.pengukuran.where('kunjungan_id').equals(k.id).first()
       // Kunjungan tanpa ukur (tidak hadir) tetap tampil di riwayat.
       lengkap.push({ ...k, pengukuran: ukur && !ukur.dihapus_pada ? ukur : null })
     }
-    setBaris(lengkap)
-    setGalat(null)
-    const lokal = await waliBalita(balita.id)
-    if (lokal.length) setWali(lokal)
+
     try {
       const rinci = await detailBalita(balita.id)
+      setBalita((lama) => ({ ...lama, ...rinci }))
       setWali(rinci.wali?.length ? rinci.wali : lokal.length ? lokal : balita.wali ?? [])
       setIbuKandung(rinci.nama_ibu_kandung ?? null)
-      setPosyandu(balita.posyandu_id ? await detailPosyandu(balita.posyandu_id) : null)
-    } catch {
-      if (balita.posyandu_id) setGalat('Detail Posyandu belum bisa dimuat.')
+      setPosyandu(rinci.posyandu_id ? await detailPosyandu(rinci.posyandu_id) : null)
+      if (!lengkap.length) {
+        const hasil = await kunjunganBalita(balita.id)
+        lengkap = (hasil.kunjungan ?? []).map((k) => ({
+          ...k,
+          tanggal_kunjungan: String(k.tanggal_kunjungan).slice(0, 10),
+        }))
+      }
+      setGalat(null)
+    } catch (salah) {
+      if (salah?.status === 404) {
+        setGalat('Balita tidak ditemukan. Mungkin sudah dihapus atau milik Posyandu lain.')
+      } else {
+        setGalat('Riwayat belum bisa dimuat. Periksa koneksi lalu coba lagi.')
+      }
     }
+    setBaris(lengkap)
   }
 
+  // Hanya id + versi data: `balita` diisi ulang dari server, dan memakai
+  // objeknya sebagai dependensi akan memicu muat tanpa henti.
   useEffect(() => {
     muat()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [balita.id, balita.wali, versiData])
+  }, [awal.id, versiData]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const denganUkur = baris.filter((b) => b.pengukuran)
