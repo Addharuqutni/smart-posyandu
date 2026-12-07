@@ -135,12 +135,12 @@ router.post('/konten-publik', butuhLogin, async (minta, balas) => {
   const perluSetuju = butuhPersetujuan(jenis, peran)
 
   // Jadwal butuh Posyandu supaya bisa dipetakan ke kartu lokasi di kanal
-  // publik. Kader memakai Posyandu yang melekat di akunnya (tidak boleh
-  // memilih yang lain); admin memilih lewat form dan wajib mengirim id yang
-  // benar-benar ada. Jenis selain jadwal tidak memakai posyandu_id.
+  // publik. Baik kader maupun admin memilih Posyandu pada form (dengan fallback
+  // ke posyandu_id akun lama bila klien versi lama tidak mengirimkannya).
   let posyanduId = null
   if (jenis === 'jadwal') {
-    const kandidat = peran === 'kader' ? minta.pengguna.posyandu_id : String(posyandu_id ?? '').trim()
+    const kandidat = String(posyandu_id ?? '').trim() ||
+      (peran === 'kader' ? String(minta.pengguna.posyandu_id ?? '').trim() : '')
     if (!kandidat || !POLA_UUID.test(kandidat)) {
       return balas.status(422).json({
         detail: 'posyandu_wajib_diisi',
@@ -278,8 +278,6 @@ router.patch('/konten-publik/:id', butuhLogin, async (minta, balas) => {
   }
   if (kategori !== undefined) nilai.kategori = kategori ? String(kategori).trim() : null
   if (posyandu_id !== undefined) {
-    // Kader tidak boleh memindahkan jadwalnya ke Posyandu lain.
-    if (peran === 'kader') return balas.status(403).json({ detail: 'tidak_diizinkan' })
     if (posyandu_id) {
       if (!POLA_UUID.test(String(posyandu_id))) return balas.status(422).json({ detail: 'posyandu_tidak_sah' })
       const pos = await satu(
@@ -288,8 +286,10 @@ router.patch('/konten-publik/:id', butuhLogin, async (minta, balas) => {
       )
       if (!pos) return balas.status(422).json({ detail: 'posyandu_tidak_ditemukan' })
       nilai.posyandu_id = pos.id
-    } else {
+    } else if ((nilai.jenis ?? ada.jenis) === 'jadwal') {
       return balas.status(422).json({ detail: 'posyandu_wajib_diisi' })
+    } else {
+      nilai.posyandu_id = null
     }
   }
   if (tanggal !== undefined) nilai.tanggal = tanggal ? String(tanggal).trim() : null

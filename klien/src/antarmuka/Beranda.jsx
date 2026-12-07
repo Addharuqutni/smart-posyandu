@@ -1,11 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../penyimpanan/db.js'
+import { daftarPosyandu } from '../jaringan/api.js'
 import { labelStatus, kelasStatus } from '../logika/rentang.js'
 import { usiaBulan, tanggalHariIni } from '../logika/waktu.js'
 import { inisial } from '../logika/nama.js'
 import { kunjunganTerbaruPerBalita, idDiukurBulanIni, rentangBulan } from '../logika/terakhir.js'
 import Ikon from './Ikon.jsx'
 import { BarisPetak, Kosong, KotakCari, KendaliHalaman, Petak, UKURAN_HALAMAN, Layar } from './Bersama.jsx'
+
+const KUNCI_CACHE_POSYANDU = 'posyandu_daftar_cache'
+
+function bacaCachePosyandu() {
+  try {
+    const mentah = localStorage.getItem(KUNCI_CACHE_POSYANDU)
+    const daftar = mentah ? JSON.parse(mentah) : []
+    return Array.isArray(daftar) ? daftar : []
+  } catch {
+    return []
+  }
+}
 
 export default function Beranda({
   sesi,
@@ -16,6 +29,8 @@ export default function Beranda({
   versiData,
 }) {
   const [balita, setBalita] = useState([])
+  const [posyandu, setPosyandu] = useState(() => bacaCachePosyandu())
+  const [filterPosyanduId, setFilterPosyanduId] = useState('')
   const [cari, setCari] = useState('')
   const [statusTerakhir, setStatusTerakhir] = useState({})
   const [statusSiap, setStatusSiap] = useState(false)
@@ -75,15 +90,38 @@ export default function Beranda({
   }, [versiData])
 
   useEffect(() => {
+    let hidup = true
+    daftarPosyandu()
+      .then((b) => {
+        if (!hidup) return
+        const daftar = b.posyandu ?? []
+        setPosyandu(daftar)
+        try { localStorage.setItem(KUNCI_CACHE_POSYANDU, JSON.stringify(daftar)) } catch {}
+      })
+      .catch(() => {})
+    return () => {
+      hidup = false
+    }
+  }, [versiData])
+
+  useEffect(() => {
     setHalaman(0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [balita, cari])
+  }, [balita, cari, filterPosyanduId])
+
+  const namaPosyanduPeta = useMemo(
+    () => Object.fromEntries(posyandu.map((p) => [p.id, p.nama])),
+    [posyandu],
+  )
 
   const tersaring = useMemo(() => {
     const kunci = cari.trim().toLowerCase()
-    if (!kunci) return balita
-    return balita.filter((b) => b.nama_lengkap.toLowerCase().includes(kunci))
-  }, [balita, cari])
+    return balita.filter((b) => {
+      if (filterPosyanduId && b.posyandu_id !== filterPosyanduId) return false
+      if (kunci && !b.nama_lengkap.toLowerCase().includes(kunci)) return false
+      return true
+    })
+  }, [balita, cari, filterPosyanduId])
 
   const ditampilkan = useMemo(
     () => tersaring.slice(halaman * UKURAN_HALAMAN, (halaman + 1) * UKURAN_HALAMAN),
@@ -147,7 +185,6 @@ export default function Beranda({
   }, [kunciHalaman, versiData])
 
   const hariIni = tanggalHariIni()
-  const namaPosyandu = sesi.pengguna.nama_posyandu || 'Posyandu'
 
   return (
     <Layar>
@@ -191,9 +228,7 @@ export default function Beranda({
           <h1>Balita</h1>
           {sesi.pengguna.peran === 'kader' && (
             <p className="mt-1 mb-0 text-isi text-teks-redup">
-              {sesi.pengguna.nama_posyandu
-                ? `Posyandu ${sesi.pengguna.nama_posyandu.replace(/^Posyandu\s+/i, '')}`
-                : 'Pencatatan kunjungan dan pengukuran'}
+              Semua Posyandu · Pencatatan kunjungan dan pengukuran
             </p>
           )}
         </div>
@@ -214,11 +249,29 @@ export default function Beranda({
         <Petak ikon="sinkron" warna="amber" nilai={sinkron.menunggu} label="Catatan tertunda" />
       </BarisPetak>
 
-      <KotakCari id="cari" nilai={cari} onUbah={setCari} />
+      <div className={posyandu.length > 1 ? 'mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,14rem)] items-center gap-2.5 max-sempit:grid-cols-1' : 'mb-3'}>
+        <KotakCari id="cari" nilai={cari} onUbah={setCari} className="mb-0" />
+        {posyandu.length > 1 && (
+          <select
+            id="beranda-filter-posyandu"
+            aria-label="Saring menurut Posyandu"
+            value={filterPosyanduId}
+            onChange={(e) => setFilterPosyanduId(e.target.value)}
+            className="min-h-12"
+          >
+            <option value="">Semua Posyandu</option>
+            {posyandu.map((p) => (
+              <option key={p.id} value={p.id}>{p.nama}</option>
+            ))}
+          </select>
+        )}
+      </div>
 
-      {cari && (
+      {(cari || filterPosyanduId) && (
         <p className="-mt-1 mb-3 ml-1.5 text-padat text-teks-samar">
-          {tersaring.length} nama cocok dengan “{cari.trim()}”
+          {tersaring.length} balita ditampilkan
+          {filterPosyanduId && namaPosyanduPeta[filterPosyanduId] ? ` di ${namaPosyanduPeta[filterPosyanduId]}` : ''}
+          {cari ? ` cocok dengan “${cari.trim()}”` : ''}
         </p>
       )}
 
@@ -284,6 +337,14 @@ export default function Beranda({
                 <div className="grid min-w-0 flex-1 gap-1 max-sempit:basis-[calc(100%_-_60px)]">
                   <span className="text-dasar leading-tight font-bold text-teks">{b.nama_lengkap}</span>
                   <span className="flex flex-wrap items-center gap-1.5 text-padat text-teks-redup">
+                    {namaPosyanduPeta[b.posyandu_id] && (
+                      <>
+                        <span className="inline-flex items-center rounded-mikro border border-garis bg-latar px-1.5 py-0.5 text-2xs font-semibold text-teks-redup">
+                          {namaPosyanduPeta[b.posyandu_id]}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                      </>
+                    )}
                     {umur >= 0 ? `${umur} bulan` : 'Tanggal lahir belum benar'}
                     <span aria-hidden="true">·</span>
                     {gender === 'laki' ? 'Laki-laki' : 'Perempuan'}

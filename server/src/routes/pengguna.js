@@ -36,26 +36,10 @@ router.post('/pengguna', Admin, async (minta, balas) => {
     return balas.status(422).json({ detail: 'peran_tidak_dikenal' })
   }
 
-  // Validasi posyandu_id: kader wajib terikat Posyandu; admin_desa selalu null;
-  // nakes boleh terikat satu Posyandu atau null (melihat semua).
+  // Akun kader, nakes, dan admin desa tidak lagi diwajibkan terikat satu
+  // Posyandu; bila `posyandu_id` dikirim opsional (non-admin), tetap divalidasi.
   let posyanduId = null
-  if (peran === 'admin_desa') {
-    posyanduId = null
-  } else if (peran === 'kader') {
-    const kandidat = posyandu_id || minta.pengguna.posyandu_id
-    if (!kandidat) {
-      return balas.status(422).json({
-        detail: 'posyandu_wajib_diisi',
-        rincian: 'Akun kader wajib terikat pada satu Posyandu.',
-      })
-    }
-    if (!POLA_UUID.test(String(kandidat))) {
-      return balas.status(422).json({ detail: 'posyandu_tidak_sah' })
-    }
-    const pos = await satu(`SELECT id FROM posyandu WHERE id = $1 AND dihapus_pada IS NULL`, [kandidat])
-    if (!pos) return balas.status(422).json({ detail: 'posyandu_tidak_ditemukan' })
-    posyanduId = pos.id
-  } else if (peran === 'nakes' && posyandu_id) {
+  if (peran !== 'admin_desa' && posyandu_id) {
     if (!POLA_UUID.test(String(posyandu_id))) {
       return balas.status(422).json({ detail: 'posyandu_tidak_sah' })
     }
@@ -108,13 +92,7 @@ router.patch('/pengguna/:id', Admin, async (minta, balas) => {
   if (posyandu_id !== undefined) {
     const target = await satu(`SELECT peran FROM pengguna WHERE id = $1 AND dihapus_pada IS NULL`, [minta.params.id])
     if (!target) return balas.status(404).json({ detail: 'pengguna_tidak_ditemukan' })
-    if (target.peran === 'kader' && (!posyandu_id || posyandu_id === '')) {
-      return balas.status(422).json({
-        detail: 'posyandu_wajib_diisi',
-        rincian: 'Akun kader wajib terikat pada satu Posyandu.',
-      })
-    }
-    if (posyandu_id === null || posyandu_id === '') {
+    if (posyandu_id === null || posyandu_id === '' || target.peran === 'admin_desa') {
       nilai.posyandu_id = null
     } else {
       if (!POLA_UUID.test(String(posyandu_id))) {

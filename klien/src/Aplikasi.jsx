@@ -466,7 +466,7 @@ export default function Aplikasi() {
     : sinkron.luring
       ? 'Tidak ada jaringan. Catatan tersimpan di tablet.'
       : 'Tersambung ke server'
-  const subjudulHeader = peran === 'kader' && namaPosyandu ? namaPosyandu : (peran === 'admin_desa' ? (namaPosyandu || 'Desa Ketenger') : null)
+  const subjudulHeader = peran === 'kader' || peran === 'admin_desa' ? 'Desa Ketenger' : null
   const tampilPosyandu = Boolean(subjudulHeader)
   return (
     <>

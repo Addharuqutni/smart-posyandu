@@ -12,7 +12,7 @@ const { amankanKepemilikan } = require('../src/routes/sinkron')
 const { buatPembatasGagal } = require('../src/domain/pembatas-gagal')
 const { RAHASIA, bersihkan } = require('../src/domain/tabel')
 
-const kader = { id: 'u-1', peran: 'kader', posyandu_id: 'pos-1' }
+const kader = { id: 'u-1', peran: 'kader', posyandu_id: null }
 const kosong = { relasi: new Map(), orangTua: new Set() }
 
 function dbPalsu({ balita = {}, kunjungan = {}, wali = {} } = {}) {
@@ -27,18 +27,17 @@ function dbPalsu({ balita = {}, kunjungan = {}, wali = {} } = {}) {
   }
 }
 
-test('kader tidak boleh memindahkan balita ke Posyandu lain', async () => {
-  const [alasan, muatan] = await amankanKepemilikan(
+test('kader tanpa ikatan Posyandu boleh mencatat balita di Posyandu mana pun namun tetap wajib memiliki posyandu_id', async () => {
+  const [galat1, aman1] = await amankanKepemilikan(
     'balita', 'b-1', { id: 'b-1', posyandu_id: 'pos-2' }, null, kader, kosong, dbPalsu(),
   )
-  assert.equal(alasan, 'tidak_diizinkan')
-  assert.equal(muatan.posyandu_id, 'pos-2')
+  assert.equal(galat1, null)
+  assert.equal(aman1.posyandu_id, 'pos-2')
 
-  const [galat, aman] = await amankanKepemilikan(
+  const [alasanTanpaPos] = await amankanKepemilikan(
     'balita', 'b-2', { id: 'b-2' }, null, kader, kosong, dbPalsu(),
   )
-  assert.equal(galat, null)
-  assert.equal(aman.posyandu_id, 'pos-1')
+  assert.equal(alasanTanpaPos, 'tidak_diizinkan')
 })
 
 test('kader tidak boleh mengubah induk kunjungan yang tersimpan', async () => {
@@ -51,37 +50,46 @@ test('kader tidak boleh mengubah induk kunjungan yang tersimpan', async () => {
   assert.equal(alasan, 'tidak_diizinkan')
 })
 
-test('kunjungan ke balita Posyandu lain ditolak walau muatan memaksa Posyandu sendiri', async () => {
+test('kunjungan selalu mengikuti Posyandu balita induknya dan menolak balita yang tidak ada', async () => {
   const db = dbPalsu({ balita: { 'b-2': { posyandu_id: 'pos-2' } } })
-  const [alasan] = await amankanKepemilikan(
+  const [galat, aman] = await amankanKepemilikan(
     'kunjungan', 'k-2', { id: 'k-2', balita_id: 'b-2', posyandu_id: 'pos-1' },
     null, kader, kosong, db,
   )
-  assert.equal(alasan, 'tidak_diizinkan')
-})
+  assert.equal(galat, null)
+  assert.equal(aman.posyandu_id, 'pos-2')
 
-test('pengukuran wajib bertumpu pada kunjungan milik Posyandu kader', async () => {
-  const db = dbPalsu({ kunjungan: { 'k-2': { posyandu_id: 'pos-2' } } })
-  const [alasan] = await amankanKepemilikan(
-    'pengukuran', 'u-1', { id: 'u-1', kunjungan_id: 'k-2' }, null, kader, kosong, db,
-  )
-  assert.equal(alasan, 'tidak_diizinkan')
-})
-
-test('relasi wali tidak boleh memakai orang tua dari Posyandu lain', async () => {
-  const db = dbPalsu({
-    balita: { 'b-1': { posyandu_id: 'pos-1' } },
-    wali: { 'o-2': [{ posyandu_id: 'pos-2' }] },
-  })
-  const [alasan] = await amankanKepemilikan(
-    'balita_orang_tua', 'r-1', { id: 'r-1', balita_id: 'b-1', orang_tua_id: 'o-2' },
+  const [alasanKosong] = await amankanKepemilikan(
+    'kunjungan', 'k-3', { id: 'k-3', balita_id: 'b-tidak-ada', posyandu_id: 'pos-1' },
     null, kader, kosong, db,
   )
+  assert.equal(alasanKosong, 'tidak_diizinkan')
+})
+
+test('pengukuran wajib bertumpu pada kunjungan yang ada dan tidak boleh dipindah induknya', async () => {
+  const db = dbPalsu({ kunjungan: { 'k-2': { posyandu_id: 'pos-2' } } })
+  const [galat] = await amankanKepemilikan(
+    'pengukuran', 'u-1', { id: 'u-1', kunjungan_id: 'k-2' }, null, kader, kosong, db,
+  )
+  assert.equal(galat, null)
+
+  const [alasanKosong] = await amankanKepemilikan(
+    'pengukuran', 'u-2', { id: 'u-2', kunjungan_id: 'k-hilang' }, null, kader, kosong, db,
+  )
+  assert.equal(alasanKosong, 'tidak_diizinkan')
+})
+
+test('relasi wali menolak pemindahan balita/orang tua pada relasi tersimpan', async () => {
+  const db = dbPalsu({ balita: { 'b-1': { posyandu_id: 'pos-1' } } })
+  const [alasan] = await amankanKepemilikan(
+    'balita_orang_tua', 'r-1', { id: 'r-1', balita_id: 'b-2', orang_tua_id: 'o-2' },
+    { balita_id: 'b-1', orang_tua_id: 'o-2' }, kader, kosong, db,
+  )
   assert.equal(alasan, 'tidak_diizinkan')
 })
 
-test('orang tua baru hanya diterima bila relasinya ke balita kader', async () => {
-  const db = dbPalsu({ balita: { 'b-1': { posyandu_id: 'pos-1' } } })
+test('orang tua baru hanya diterima bila disertai relasi ke balita yang sah', async () => {
+  const db = dbPalsu({ balita: { 'b-1': { posyandu_id: 'pos-2' } } })
   const muatan = { id: 'o-1', nama_lengkap: 'Sari' }
   const [alasan] = await amankanKepemilikan(
     'orang_tua', 'o-1', muatan, null, kader, kosong, db,

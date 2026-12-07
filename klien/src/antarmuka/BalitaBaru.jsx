@@ -20,31 +20,42 @@ const AWAL = {
   alamat: '',
 }
 
+const KUNCI_CACHE_POSYANDU = 'posyandu_daftar_cache'
+
+function bacaCachePosyandu() {
+  try {
+    const mentah = localStorage.getItem(KUNCI_CACHE_POSYANDU)
+    const daftar = mentah ? JSON.parse(mentah) : []
+    return Array.isArray(daftar) ? daftar : []
+  } catch {
+    return []
+  }
+}
+
 export default function BalitaBaru({ sesi, setelahSimpan, kembali }) {
-  const posyanduKader = sesi?.pengguna?.peran === 'kader' ? (sesi.pengguna.posyandu_id ?? '') : ''
-  const [isi, setIsi] = useState(() => ({
-    ...AWAL,
-    posyandu_id: posyanduKader,
-  }))
+  const [isi, setIsi] = useState(AWAL)
   const [galat, setGalat] = useState(null)
   const [sukses, setSukses] = useState(false)
   const [mengirim, setMengirim] = useState(false)
-  const [posyandu, setPosyandu] = useState([])
+  const [posyandu, setPosyandu] = useState(() => bacaCachePosyandu())
 
   useEffect(() => {
     daftarPosyandu()
       .then((b) => {
         const daftar = b.posyandu ?? []
         setPosyandu(daftar)
-        if (posyanduKader) {
-          ubah('posyandu_id', posyanduKader)
-        } else if (daftar.length === 1) {
+        try { localStorage.setItem(KUNCI_CACHE_POSYANDU, JSON.stringify(daftar)) } catch {}
+        if (daftar.length === 1) {
           ubah('posyandu_id', daftar[0].id)
         }
       })
-      .catch(() => setPosyandu([]))
+      .catch(() => {
+        const cadangan = bacaCachePosyandu()
+        setPosyandu(cadangan)
+        if (cadangan.length === 1) ubah('posyandu_id', cadangan[0].id)
+      })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [posyanduKader])
+  }, [])
   function ubah(kolom, nilai) {
     setIsi((lama) => ({ ...lama, [kolom]: nilai }))
   }
@@ -80,7 +91,7 @@ export default function BalitaBaru({ sesi, setelahSimpan, kembali }) {
         },
       })
       setSukses(true)
-      setIsi(AWAL)
+      setIsi({ ...AWAL, posyandu_id: posyandu.length === 1 ? posyandu[0].id : '' })
       setelahSimpan?.()
     } catch (salah) {
       setGalat(salah.message)
@@ -127,12 +138,6 @@ export default function BalitaBaru({ sesi, setelahSimpan, kembali }) {
               </p>
             </div>
           </div>
-          {posyanduKader && sesi.pengguna.nama_posyandu && (
-            <div className="flex items-center gap-2 rounded-sedang border border-biru-100 bg-biru-50/70 px-3 py-1.5 text-padat font-medium text-biru-900">
-              <Ikon nama="posyandu" ukuran={16} />
-              <span>Posyandu: <strong>{sesi.pengguna.nama_posyandu}</strong></span>
-            </div>
-          )}
         </div>
 
         <div className="flex flex-col gap-6">
@@ -144,25 +149,23 @@ export default function BalitaBaru({ sesi, setelahSimpan, kembali }) {
             </div>
 
             <div className="grid grid-cols-2 items-start gap-x-4 gap-y-4 form-satu-kolom">
-              {!posyanduKader && (
-                <div className="bidang col-span-2 max-sempit:col-span-1">
-                  <label htmlFor="posyandu">
-                    <span>Posyandu</span>
-                    <span className="wajib" aria-hidden="true">*</span>
-                  </label>
-                  <select
-                    id="posyandu"
-                    value={isi.posyandu_id}
-                    onChange={(e) => ubah('posyandu_id', e.target.value)}
-                    required
-                  >
-                    <option value="">(Pilih Posyandu)</option>
-                    {posyandu.map((p) => (
-                      <option key={p.id} value={p.id}>{p.nama}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
+              <div className="bidang col-span-2 max-sempit:col-span-1">
+                <label htmlFor="posyandu">
+                  <span>Posyandu</span>
+                  <span className="wajib" aria-hidden="true">*</span>
+                </label>
+                <select
+                  id="posyandu"
+                  value={isi.posyandu_id}
+                  onChange={(e) => ubah('posyandu_id', e.target.value)}
+                  required
+                >
+                  <option value="">(Pilih Posyandu)</option>
+                  {posyandu.map((p) => (
+                    <option key={p.id} value={p.id}>{p.nama}</option>
+                  ))}
+                </select>
+              </div>
 
               <div className="bidang col-span-2 max-sempit:col-span-1">
                 <label htmlFor="nama">

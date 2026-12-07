@@ -45,7 +45,7 @@ sesi tetap tersimpan selama 7 hari (tablet kader) atau 8 jam (admin).
 
 ### Kader — alur harian
 
-1. **Balita**: daftar balita per posyandu. Ketik nama di kotak pencarian untuk mencari. Balita yang sudah/belum diukur bulan ini ditandai dengan jelas.
+1. **Balita**: daftar balita seluruh Posyandu desa (dapat disaring per Posyandu). Ketik nama di kotak pencarian untuk mencari. Balita yang sudah/belum diukur bulan ini ditandai dengan jelas.
 
 2. **Catat kunjungan**: pilih balita → **Catat** → isi timbang BB, TB, lingkar kepala, LiLA (8–30 cm), cara ukur, dan status kehadiran. Bila sudah diperiksa, isi juga **KPSP** (Sesuai/Meragukan/Penyimpangan), **Kelas Ibu Balita** (Ya/Tidak), dan **MBG** (Ya/Tidak). Formulir otomatis menyimpan draf lokal saat mengetik.
 

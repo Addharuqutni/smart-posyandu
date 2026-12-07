@@ -128,7 +128,7 @@ sudo ufw status                # Port 3000/tcp ditolak; 80 & 443 diizinkan
    ```
 3. **Buat akun petugas lapangan** lewat menu **Akun** setelah login sebagai Admin Desa:
    - Akun **Tenaga Kesehatan (Bidan Desa)** — peran `nakes`.
-   - Akun **Kader** untuk masing-masing unit Posyandu (Muji Lestari I, II, III, dst.) — setiap akun kader wajib terikat pada Posyandunya.
+   - Akun **Kader** — kader tidak terikat pada satu Posyandu sehingga semua kader dapat mengakses seluruh Posyandu desa.
 4. **Impor data balita & kunjungan e-PPGBM bulanan:**
    - **Cara Web (disarankan):** Login Admin Desa → menu **Data balita** → kartu **Impor dari Excel/CSV** → unggah berkas `.xlsx`/`.xls`/`.csv` e-PPGBM → periksa ringkasan pratinjau → klik **Simpan ke basis data**.
    - **Cara CLI (alternatif di VPS):**

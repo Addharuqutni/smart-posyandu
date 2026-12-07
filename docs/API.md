@@ -20,7 +20,7 @@ Sumber kebenaran: `server/src/app.js` (middleware, `/sehat`, `/metrik`, `/waktu`
 
 | Peran | Singkatan | Catatan |
 | --- | --- | --- |
-| `kader` | Kader | Terikat satu `posyandu_id`. Middleware `butuhPosyandu` menolak kader tanpa Posyandu dengan `403 kader_tanpa_posyandu` pada seluruh rute `data.js` dan `sinkron.js`. |
+| `kader` | Kader | Tidak terikat satu Posyandu; dapat mengakses dan mencatat balita/kunjungan di seluruh Posyandu desa (NIK tetap disembunyikan). |
 | `nakes` | Petugas kesehatan | Boleh melihat semua Posyandu; satu-satunya peran yang boleh membuat `tindak_lanjut` dan memutuskan jadwal. |
 | `admin_desa` | Admin desa | Akses penuh CRUD pengguna/Posyandu, ekspor, cadangan, pemulihan, log aktivitas. |
 
@@ -195,7 +195,7 @@ Cookie wali. Mencabut akses dan menghapus cookie. Sukses `200`: `{ status: 'kelu
 
 ### 3.4 `routes/sinkron.js` — sinkronisasi tablet
 
-Berlaku `butuhPosyandu` untuk kader.
+Semua peran login dapat menyinkronkan seluruh Posyandu desa; NIK tetap disamarkan pada muatan tarikan.
 
 #### `POST /sinkron`
 
@@ -214,11 +214,11 @@ Berlaku `butuhPosyandu` untuk kader.
 | `sejak` | string | awal | Kursor `waktu|tabel|id` dari `berikutnya` sebelumnya. |
 | `batas` | number | `500` | Dibatasi 1–2000. |
 
-- Sukses `200`: `{ perubahan: [{ nama_tabel, id_baris, aksi, versi, terjadi_pada, dihapus_pada, muatan }], berikutnya, jumlah, waktu_server }`. `muatan.nik` selalu `null`. Kader hanya menerima baris Posyandunya. `jumlah` hanya diisi pada halaman terakhir ( `{ balita: n }` ); `berikutnya: null` menandakan selesai.
+- Sukses `200`: `{ perubahan: [{ nama_tabel, id_baris, aksi, versi, terjadi_pada, dihapus_pada, muatan }], berikutnya, jumlah, waktu_server }`. `muatan.nik` selalu `null`. Semua peran menerima baris seluruh Posyandu desa. `jumlah` hanya diisi pada halaman terakhir ( `{ balita: n }` ); `berikutnya: null` menandakan selesai.
 
 ### 3.5 `routes/data.js` — balita, kunjungan, validasi
 
-Semua endpoint di grup ini menjalankan `butuhPosyandu` (kader tanpa Posyandu → `403 kader_tanpa_posyandu`).
+Semua peran login (termasuk `kader`) dapat mengakses seluruh Posyandu desa; NIK mentah hanya dibuka bagi `admin_desa`.
 
 #### `GET /balita`
 
@@ -226,7 +226,7 @@ Semua endpoint di grup ini menjalankan `butuhPosyandu` (kader tanpa Posyandu →
 | --- | --- | --- | --- |
 | `q` | string | `''` | Pencarian nama, maks 80 karakter. |
 | `aktif` | string | `'true'` | `'true'` menyaring balita aktif. |
-| `posyandu_id` | UUID | — | Filter tambahan; kader tetap dibatasi Posyandunya. |
+| `posyandu_id` | UUID | — | Filter opsional menurut satu Posyandu. |
 | `batas` | number | `200` | Dibatasi 1–500. |
 | `offset` | number | `0` | ≥ 0. |
 
@@ -235,7 +235,7 @@ Semua endpoint di grup ini menjalankan `butuhPosyandu` (kader tanpa Posyandu →
 
 #### `GET /posyandu`
 
-Sesi. Sukses `200`: `{ posyandu: [...] }` (hanya aktif; kader hanya Posyandunya). Berbeda dengan `/posyandu/publik` dan `/posyandu/semua`.
+Sesi. Sukses `200`: `{ posyandu: [...] }` (hanya aktif, seluruh Posyandu desa). Berbeda dengan `/posyandu/publik` dan `/posyandu/semua`.
 
 #### `GET /balita/:id`
 
@@ -278,7 +278,7 @@ Sesi.
 | --- | --- | --- | --- |
 | `batas` | number | `200` | Dibatasi 1–500. |
 
-- Sukses `200`: `{ kunjungan: [{ ...baris, pengukuran }], waktu_server }`; kader hanya Posyandunya. `pengukuran` = `null` bila tidak ada.
+- Sukses `200`: `{ kunjungan: [{ ...baris, pengukuran }], waktu_server }`. Semua peran melihat seluruh Posyandu desa; `pengukuran` = `null` bila tidak ada.
 
 #### `GET /validasi`
 
@@ -339,10 +339,10 @@ Sukses `200`: baris kunjungan terbaru. Galat: `404 kunjungan_tidak_ditemukan`.
 | `nama_lengkap` | string | ya | — |
 | `kata_sandi` | string | ya | Minimal 8 karakter |
 | `peran` | string | tidak | `kader` (bawaan), `nakes`, `admin_desa` |
-| `posyandu_id` | UUID | bersyarat | Wajib untuk `kader`, opsional untuk `nakes`, selalu `null` untuk `admin_desa` |
+| `posyandu_id` | UUID | tidak | Opsional (bawaan `null` untuk semua peran; selalu `null` untuk `admin_desa`) |
 
 - Sukses `201`: `{ id, nama_pengguna, nama_lengkap, peran, posyandu_id, aktif }`.
-- Galat: `422 muatan_tidak_lengkap` / `kata_sandi_terlalu_pendek` / `peran_tidak_dikenal` / `posyandu_wajib_diisi` (+ `rincian`) / `posyandu_tidak_ditemukan`; `409 nama_pengguna_sudah_dipakai`.
+- Galat: `422 muatan_tidak_lengkap` / `kata_sandi_terlalu_pendek` / `peran_tidak_dikenal` / `posyandu_tidak_sah` / `posyandu_tidak_ditemukan`; `409 nama_pengguna_sudah_dipakai`.
 
 #### `PATCH /pengguna/:id`
 
@@ -351,11 +351,11 @@ Sukses `200`: baris kunjungan terbaru. Galat: `404 kunjungan_tidak_ditemukan`.
 | Body | Tipe | Keterangan |
 | --- | --- | --- |
 | `aktif` | boolean | `false` pada `admin_desa` ditolak |
-| `posyandu_id` | UUID/`null` | Kader wajib mengisi; `null`/`''` menghapus ikatan untuk peran lain |
+| `posyandu_id` | UUID/`null` | Opsional; `null`/`''` menghapus ikatan Posyandu |
 | `kata_sandi_baru` | string | Minimal 8 karakter; memutus semua sesi akun ini |
 
 - Sukses `200`: baris akun terbaru.
-- Galat: `422 posyandu_wajib_diisi` (+ `rincian`) / `posyandu_tidak_ditemukan` / `kata_sandi_terlalu_pendek` / `tidak_ada_yang_diubah`; `403 admin_tidak_bisa_dinonaktifkan`; `404 pengguna_tidak_ditemukan`.
+- Galat: `422 id_tidak_sah` / `posyandu_tidak_sah` / `posyandu_tidak_ditemukan` / `kata_sandi_terlalu_pendek` / `tidak_ada_yang_diubah`; `403 admin_tidak_bisa_dinonaktifkan`; `404 pengguna_tidak_ditemukan`.
 
 #### `DELETE /pengguna/:id`
 
@@ -397,7 +397,7 @@ Sesi. Pemakai biasa hanya akunnya sendiri; `admin_desa` boleh mengubah akun lain
 | --- | --- | --- | --- |
 | `bulan` | string | ya | `YYYY-MM` |
 
-- Sukses `200`: `{ bulan, posyandu: { id, nama }, jumlah_kunjungan, jumlah_balita_tercatat, balita_terdaftar, balita_tidak_berkunjung, sebaran_status_gizi: { gizi_baik, gizi_kurang, gizi_buruk, gizi_buruk_berat, belum_dinilai }, sebaran_bb_u: { normal, kurang, sangat_kurang, risiko_lebih, belum_dinilai }, sebaran_tb_u: { normal, pendek, sangat_pendek, belum_dinilai }, sebaran_bb_tb: { gizi_baik, gizi_kurang, gizi_buruk, gizi_lebih, risiko_gizi_lebih, obesitas, outlier, belum_dinilai }, jumlah_acuan_tidak_tersedia, rata_persen_median }`. Bila pemakai terikat Posyandu, angkanya dibatasi ke Posyandu itu.
+- Sukses `200`: `{ bulan, posyandu: { id, nama }, jumlah_kunjungan, jumlah_balita_tercatat, balita_terdaftar, balita_tidak_berkunjung, sebaran_status_gizi: { gizi_baik, gizi_kurang, gizi_buruk, gizi_buruk_berat, belum_dinilai }, sebaran_bb_u: { normal, kurang, sangat_kurang, risiko_lebih, belum_dinilai }, sebaran_tb_u: { normal, pendek, sangat_pendek, belum_dinilai }, sebaran_bb_tb: { gizi_baik, gizi_kurang, gizi_buruk, gizi_lebih, risiko_gizi_lebih, obesitas, outlier, belum_dinilai }, jumlah_acuan_tidak_tersedia, rata_persen_median }`. Bila pemakai terikat Posyandu, angkanya dibatasi ke Posyandu itu; akun tanpa ikatan melihat seluruh desa.
   - `sebaran_status_gizi` sengaja tetap 5 kunci: `belum_dinilai` adalah **semua** baris tanpa `status_gizi`, termasuk yang punya alasan. `jumlah_acuan_tidak_tersedia` adalah subset dari `belum_dinilai` (baris dengan `sumber_status = 'acuan_tidak_tersedia'`), **bukan status gizi** dan tidak boleh dijumlahkan lagi ke total. Klien lama yang jumlah `Object.values(sebaran_status_gizi)` tetap mendapat angka yang sama.
 - Galat: `422 format_bulan_salah`.
 
@@ -577,9 +577,9 @@ Publik. Hanya yang aktif. Sukses `200`: `{ posyandu: [{ id, nama, dusun, desa, k
 
 #### `GET /posyandu/:id`
 
-Sesi. Kader hanya Posyandunya sendiri. Sukses `200`: baris Posyandu.
+Sesi. Semua peran dapat membuka detail Posyandu mana pun. Sukses `200`: baris Posyandu.
 
-- Galat: `422 muatan_tidak_sah` (bukan UUID); `403 tidak_diizinkan`; `404 posyandu_tidak_ditemukan`.
+- Galat: `422 muatan_tidak_sah` (bukan UUID); `404 posyandu_tidak_ditemukan`.
 
 #### `POST /posyandu`
 

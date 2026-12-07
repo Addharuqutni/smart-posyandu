@@ -3,7 +3,6 @@ import {
   buatPengguna,
   cabutSesi,
   daftarPengguna,
-  daftarPosyandu,
   daftarSesi,
   hapusPengguna,
   perbaruiAkun,
@@ -19,7 +18,6 @@ const KOSONG = {
   kata_sandi: '',
   nama_lengkap: '',
   peran: 'kader',
-  posyandu_id: '',
 }
 
 const NAMA_PERAN = {
@@ -42,7 +40,6 @@ export default function Pengguna({ sesi }) {
   const [sesiAktif, setSesiAktif] = useState(null)
   const [cabutUntuk, setCabutUntuk] = useState(null)
   const [sunting, setSunting] = useState(null)
-  const [daftarPos, setDaftarPos] = useState([])
   const [menyimpan, setMenyimpan] = useState(false)
 
   async function muat() {
@@ -57,16 +54,6 @@ export default function Pengguna({ sesi }) {
     } catch {
       setSesiAktif([])
     }
-    try {
-      const resPos = await daftarPosyandu()
-      const list = resPos.posyandu ?? []
-      setDaftarPos(list)
-      if (list.length === 1) {
-        setIsi((prev) => (prev.posyandu_id ? prev : { ...prev, posyandu_id: list[0].id }))
-      }
-    } catch {
-      setDaftarPos([])
-    }
   }
 
   useEffect(() => {
@@ -78,20 +65,13 @@ export default function Pengguna({ sesi }) {
     peristiwa.preventDefault()
     setGalat(null)
     setPesan(null)
-    if (isi.peran === 'kader' && !isi.posyandu_id) {
-      setGalat('Akun kader wajib terikat pada satu Posyandu.')
-      return
-    }
     try {
       await buatPengguna({
         ...isi,
         id: idBaru(),
-        posyandu_id: isi.peran === 'admin_desa' ? null : (isi.posyandu_id || null),
+        posyandu_id: null,
       })
-      setIsi({
-        ...KOSONG,
-        posyandu_id: daftarPos.length === 1 ? daftarPos[0].id : '',
-      })
+      setIsi(KOSONG)
       setTampilSandi(false)
       setPesan('Akun dibuat.')
       await muat()
@@ -204,8 +184,8 @@ export default function Pengguna({ sesi }) {
             <Ikon nama="akun" ukuran={20} />
           </span>
           <div>
-            <h2 className="m-0 leading-tight">Akun baru</h2>
-            <p className="mt-1 mb-0 text-padat text-teks-redup">Buat akun untuk kader, petugas kesehatan, atau admin desa.</p>
+            <h2 className="m-0 font-bold leading-tight">Akun baru</h2>
+            <p className="mt-1 mb-0 text-padat text-teks-redup">Buat akun untuk kader, petugas kesehatan, atau admin desa. Semua kader dapat mengakses seluruh Posyandu.</p>
           </div>
         </div>
 
@@ -285,42 +265,11 @@ export default function Pengguna({ sesi }) {
             <select
               id="p-peran"
               value={isi.peran}
-              onChange={(e) => {
-                const p = e.target.value
-                setIsi({
-                  ...isi,
-                  peran: p,
-                  posyandu_id: p === 'kader' ? (isi.posyandu_id || (daftarPos.length === 1 ? daftarPos[0].id : '')) : '',
-                })
-              }}
+              onChange={(e) => setIsi({ ...isi, peran: e.target.value })}
             >
               <option value="kader">Kader</option>
               <option value="nakes">Petugas kesehatan</option>
               <option value="admin_desa">Admin desa</option>
-            </select>
-          </div>
-          <div className="bidang max-sempit:col-span-1 mini:col-span-2">
-            <label htmlFor="p-posyandu">
-              <span>Posyandu</span>
-              {isi.peran === 'kader' && <span className="wajib" aria-hidden="true">*</span>}
-            </label>
-            <select
-              id="p-posyandu"
-              value={isi.peran === 'kader' ? isi.posyandu_id : ''}
-              onChange={(e) => setIsi({ ...isi, posyandu_id: e.target.value })}
-              disabled={isi.peran !== 'kader'}
-              required={isi.peran === 'kader'}
-            >
-              <option value="">
-                {isi.peran === 'kader'
-                  ? '(Pilih Posyandu)'
-                  : '(Tidak terikat posyandu / semua)'}
-              </option>
-              {daftarPos.map((pos) => (
-                <option key={pos.id} value={pos.id}>
-                  {pos.nama}
-                </option>
-              ))}
             </select>
           </div>
         </div>
@@ -344,7 +293,6 @@ export default function Pengguna({ sesi }) {
               <tr>
                 <th>Akun</th>
                 <th>Peran</th>
-                <th>Posyandu</th>
                 <th>Status</th>
                 <th aria-label="Tindakan" />
               </tr>
@@ -365,11 +313,6 @@ export default function Pengguna({ sesi }) {
                   </td>
                   <td data-label="Peran">
                     <span className="lencana peran">{NAMA_PERAN[p.peran] ?? p.peran}</span>
-                  </td>
-                  <td data-label="Posyandu">
-                    <span className="text-padat text-teks-redup">
-                      {p.posyandu_id ? (daftarPos.find((pos) => pos.id === p.posyandu_id)?.nama ?? 'Posyandu') : '-'}
-                    </span>
                   </td>
                   <td data-label="Status">
                     <span className={`lencana ${p.aktif ? 'aktif' : 'nonaktif'}`}>

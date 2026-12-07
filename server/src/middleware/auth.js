@@ -51,13 +51,10 @@ function butuhPeran(...peran) {
 }
 
 /**
- * Tolak kader tanpa Posyandu. Tanpa ini `posyandu_id` NULL membuat setiap
- * pembatas "Posyandu sendiri" hilang dan kader melihat semua unit.
+ * Middleware kompatibilitas: kader kini dapat mengakses seluruh Posyandu desa
+ * sehingga tidak lagi diwajibkan terikat pada satu `posyandu_id`.
  */
-function butuhPosyandu(minta, balas, lanjut) {
-  if (minta.pengguna?.peran === 'kader' && !minta.pengguna.posyandu_id) {
-    return balas.status(403).json({ detail: 'kader_tanpa_posyandu' })
-  }
+function butuhPosyandu(_minta, _balas, lanjut) {
   lanjut()
 }
 

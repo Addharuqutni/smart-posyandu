@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   buatKontenPublik,
+  daftarPosyandu,
   daftarSemuaKontenPublik,
   daftarSemuaPosyandu,
   hapusKontenPublik,
@@ -34,8 +35,6 @@ function BidangJenis({ nilai, ubah, idAwal, daftarPosyandu = [], kader = false }
     )
 
     if (b.tipe === 'posyandu') {
-      // Kader sudah terikat satu Posyandu; tidak boleh memilih yang lain.
-      if (kader) return null
       return (
         <div key={b.kunci} className="bidang flex flex-col">
           <label htmlFor={id}>
@@ -166,11 +165,13 @@ export default function KelolaKonten({ sesi }) {
     try {
       const [res, resPos] = await Promise.all([
         daftarSemuaKontenPublik(),
-        // Pilihan Posyandu hanya dipakai form admin. Kader sudah terikat
-        // akunnya, nakes tidak membuat konten; keduanya tidak boleh memanggil
-        // /posyandu/semua yang khusus admin. Memanggilnya membuat Promise.all
-        // gagal 403 dan seluruh layar menampilkan galat "tidak_diizinkan".
-        admin ? daftarSemuaPosyandu() : Promise.resolve({ posyandu: [] }),
+        // Admin mengambil semua Posyandu; kader mengambil daftar Posyandu aktif
+        // agar bebas memilih Posyandu saat mengajukan jadwal.
+        admin
+          ? daftarSemuaPosyandu()
+          : kader
+            ? daftarPosyandu()
+            : Promise.resolve({ posyandu: [] }),
       ])
       setDaftar(res.konten ?? [])
       setDaftarPos(resPos.posyandu ?? [])
@@ -191,9 +192,8 @@ export default function KelolaKonten({ sesi }) {
   const jenisTampil = kader || nakes ? ['jadwal'] : URUT_JENIS
   const antrean = perJenis.jadwal.filter((k) => k.status_persetujuan === 'menunggu')
   const skemaForm = SKEMA[isi.jenis]
-  // Kader tidak memilih Posyandu: server mengisinya dari akun. Field itu
-  // tidak dirender, jangan divalidasi dan jangan dikirim sebagai null.
-  const abaikan = kader ? ['posyandu_id'] : []
+  // Kader kini bebas memilih Posyandu saat mengajukan jadwal, sama seperti admin.
+  const abaikan = []
 
   async function tambah(e) {
     e.preventDefault()
@@ -305,7 +305,7 @@ export default function KelolaKonten({ sesi }) {
           <h1>{kader || nakes ? 'Jadwal Posyandu' : 'Konten Publik'}</h1>
           <p className="mt-1 mb-0 text-isi text-teks-redup">
             {kader
-              ? 'Ajukan jadwal Posyandu dusunmu; petugas kesehatan memeriksa sebelum tayang.'
+              ? 'Ajukan jadwal Posyandu desa; petugas kesehatan memeriksa sebelum tayang.'
               : nakes
                 ? 'Periksa dan setujui jadwal yang diajukan kader sebelum tampil di kanal publik.'
                 : 'Setiap jenis konten punya tabelnya sendiri. Admin dapat menyunting atau memutuskan bila kader/nakes berhalangan.'}

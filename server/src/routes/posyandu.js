@@ -65,15 +65,10 @@ router.get('/posyandu/semua', Admin, async (minta, balas) => {
   balas.json({ posyandu: baris })
 })
 
-// Detail Posyandu untuk kartu balita. Kader hanya boleh melihat Posyandunya
-// sendiri; nakes dan admin desa boleh melihat semua yang belum dihapus.
+// Detail Posyandu untuk kartu balita dan pilihan jadwal (kader, nakes, admin desa).
 router.get('/posyandu/:id', butuhLogin, async (minta, balas) => {
   if (!POLA_UUID.test(minta.params.id)) {
     return balas.status(422).json({ detail: 'muatan_tidak_sah' })
-  }
-  if (minta.pengguna.peran === 'kader' &&
-      String(minta.pengguna.posyandu_id ?? '') !== String(minta.params.id)) {
-    return balas.status(403).json({ detail: 'tidak_diizinkan' })
   }
   const baris = await satu(
     `SELECT * FROM posyandu WHERE id = $1 AND dihapus_pada IS NULL`,

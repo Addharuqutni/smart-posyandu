@@ -19,27 +19,23 @@ const router = express.Router()
 
 router.use(butuhPosyandu)
 
-/** Posyandu yang diizinkan pemakai ini. Admin desa/nakes = semua. */
-function posyanduDiizinkan(pengguna) {
-  return pengguna.peran === 'kader' ? pengguna.posyandu_id : null
+/** Posyandu yang diizinkan pemakai ini. Semua peran (termasuk kader) mengakses seluruh Posyandu. */
+function posyanduDiizinkan(_pengguna) {
+  return null
 }
 
 const samaId = (a, b) => a != null && b != null && String(a) === String(b)
 
 /**
- * Amankan satu perubahan milik kader. `[alasan, muatan]`; muatan yang
- * dikembalikan memakai induk/Posyandu hasil verifikasi basis data, bukan
- * kiriman tablet. `ambil` bisa disuntik untuk uji tanpa DB.
- *
- * `baru.relasi` = petunjuk pasangan (orang_tua_id -> balita_id) dari relasi
- * yang ikut dikirim; `baru.orangTua` = id orang_tua yang sudah diterima dalam
- * permintaan yang sama. Induk tetap diverifikasi dari basis data.
+ * Amankan integritas relasi satu perubahan milik kader. `[alasan, muatan]`;
+ * kader dapat mengakses seluruh Posyandu desa, namun tidak boleh memutus
+ * keterkaitan induk (mis. memindahkan kunjungan ke balita lain atau menulis
+ * pengukuran tanpa kunjungan yang sah). `db` bisa disuntik untuk uji tanpa DB.
  */
 async function amankanKepemilikan(
-  namaTabel, idBaris, muatanAwal, tersimpan, pengguna, baru, db = { satu, banyak },
+  namaTabel, idBaris, muatanAwal, tersimpan, _pengguna, baru, db = { satu, banyak },
 ) {
-  const { satu: ambilSatu, banyak: ambilBanyak } = db
-  const pos = pengguna.posyandu_id
+  const { satu: ambilSatu } = db
   const muatan = muatanAwal
   const tolak = () => ['tidak_diizinkan', muatan]
   const ambilBalita = async (id) => id
@@ -48,21 +44,11 @@ async function amankanKepemilikan(
   const ambilKunjungan = async (id) => id
     ? ambilSatu(`SELECT posyandu_id FROM kunjungan WHERE id = $1`, [id])
     : null
-  const ambilWali = async (id) => id
-    ? ambilBanyak(
-      `SELECT b.posyandu_id FROM balita_orang_tua bot
-         JOIN balita b ON b.id = bot.balita_id
-        WHERE bot.orang_tua_id = $1 AND bot.dihapus_pada IS NULL`,
-      [id],
-    )
-    : []
-  const waliMilikSendiri = (relasi) => relasi.length > 0 &&
-    relasi.every((r) => samaId(r.posyandu_id, pos))
 
   if (namaTabel === 'balita') {
-    if (tersimpan && !samaId(tersimpan.posyandu_id, pos)) return tolak()
-    if (muatan.posyandu_id !== undefined && !samaId(muatan.posyandu_id, pos)) return tolak()
-    return [null, { ...muatan, posyandu_id: pos }]
+    const posBalita = muatan.posyandu_id ?? tersimpan?.posyandu_id ?? null
+    if (!posBalita) return tolak()
+    return [null, { ...muatan, posyandu_id: posBalita }]
   }
 
   if (namaTabel === 'kunjungan') {
@@ -70,9 +56,9 @@ async function amankanKepemilikan(
         !samaId(muatan.balita_id, tersimpan.balita_id)) return tolak()
     const idBalita = tersimpan?.balita_id ?? muatan.balita_id
     const induk = await ambilBalita(idBalita)
-    if (!samaId(induk?.posyandu_id, pos)) return tolak()
-    if (muatan.posyandu_id !== undefined && !samaId(muatan.posyandu_id, pos)) return tolak()
-    return [null, { ...muatan, balita_id: idBalita, posyandu_id: pos }]
+    if (!induk?.posyandu_id) return tolak()
+    // Posyandu kunjungan selalu mengikuti Posyandu balita induknya.
+    return [null, { ...muatan, balita_id: idBalita, posyandu_id: induk.posyandu_id }]
   }
 
   if (namaTabel === 'pengukuran' || namaTabel === 'tindak_lanjut') {
@@ -80,7 +66,7 @@ async function amankanKepemilikan(
         !samaId(muatan.kunjungan_id, tersimpan.kunjungan_id)) return tolak()
     const idKunjungan = tersimpan?.kunjungan_id ?? muatan.kunjungan_id
     const induk = await ambilKunjungan(idKunjungan)
-    if (!samaId(induk?.posyandu_id, pos)) return tolak()
+    if (!induk?.posyandu_id) return tolak()
     return [null, { ...muatan, kunjungan_id: idKunjungan }]
   }
 
@@ -91,22 +77,17 @@ async function amankanKepemilikan(
         !samaId(muatan.orang_tua_id, tersimpan.orang_tua_id)) return tolak()
     const idBalita = tersimpan?.balita_id ?? muatan.balita_id
     const induk = await ambilBalita(idBalita)
-    if (!samaId(induk?.posyandu_id, pos)) return tolak()
+    if (!induk?.posyandu_id) return tolak()
     const idOrangTua = tersimpan?.orang_tua_id ?? muatan.orang_tua_id
-    const relasi = await ambilWali(idOrangTua)
-    if (waliMilikSendiri(relasi) || (!relasi.length && baru.orangTua.has(String(idOrangTua)))) {
-      return [null, { ...muatan, balita_id: idBalita, orang_tua_id: idOrangTua }]
-    }
-    return tolak()
+    if (!idOrangTua) return tolak()
+    return [null, { ...muatan, balita_id: idBalita, orang_tua_id: idOrangTua }]
   }
 
-  // `orang_tua` tidak punya posyandu_id. Baris lama memakai relasi tersimpan;
-  // baris baru wajib disertai relasi ke balita milik kader dalam permintaan ini.
-  if (tersimpan) {
-    return waliMilikSendiri(await ambilWali(idBaris)) ? [null, muatan] : tolak()
-  }
+  // `orang_tua`: baris lama boleh disunting kader mana pun; baris baru wajib
+  // disertai relasi ke balita yang ada di basis data dalam permintaan ini.
+  if (tersimpan) return [null, muatan]
   const induk = await ambilBalita(baru.relasi.get(String(idBaris)))
-  return samaId(induk?.posyandu_id, pos) ? [null, muatan] : tolak()
+  return induk?.posyandu_id ? [null, muatan] : tolak()
 }
 /**
  * Potongan SQL pembatas posyandu untuk satu tabel, atau '' bila pemakai
@@ -232,7 +213,7 @@ router.post('/sinkron', butuhLogin, async (minta, balas) => {
         continue
       }
     }
-    if (namaTabel === 'balita' && !tersimpan) {
+    if (namaTabel === 'balita' && (!tersimpan || muatan.posyandu_id !== undefined)) {
       const posBaru = siapkan(namaTabel, muatan).posyandu_id
       const pos = posBaru ? await satu(
         `SELECT id FROM posyandu WHERE id = $1 AND dihapus_pada IS NULL`,

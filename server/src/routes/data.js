@@ -48,8 +48,9 @@ function tandaiNik(baris, denganNik = false) {
 }
 const Nakes = butuhPeran('nakes')
 
-function posyanduKader(pengguna) {
-  return pengguna.peran === 'kader' ? pengguna.posyandu_id : null
+// Kader tidak lagi dibatasi ke satu Posyandu: semua kader dapat mengakses seluruh Posyandu desa.
+function posyanduKader(_pengguna) {
+  return null
 }
 
 /** Wali balita, kontak utama lebih dulu. */
