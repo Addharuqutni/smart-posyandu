@@ -57,6 +57,7 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
   const [baris, setBaris] = useState([])
   const [wali, setWali] = useState(awal.wali ?? [])
   const [ibuKandung, setIbuKandung] = useState(awal.nama_ibu_kandung ?? null)
+  const [posyandu, setPosyandu] = useState(null)
   const [sunting, setSunting] = useState(null)
   const [galat, setGalat] = useState(null)
   const kanvas = useRef(null)
