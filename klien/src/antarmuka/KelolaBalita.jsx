@@ -49,8 +49,12 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
     try {
       const hasil = await daftarPosyandu()
       setPosyandu(hasil.posyandu)
-      // Form "Balita baru" boleh terisi otomatis bila hanya ada satu Posyandu.
-      if (hasil.posyandu.length === 1) setPosyanduId(hasil.posyandu[0].id)
+      // Satu Posyandu = tidak ada yang perlu dipilih. Tanpa ini daftar tampil
+      // kosong ("Pilih Posyandu…") padahal seluruh balita ada di sana.
+      if (hasil.posyandu.length === 1) {
+        setPosyanduId(hasil.posyandu[0].id)
+        setFilterPosyanduId((lama) => lama || hasil.posyandu[0].id)
+      }
     } catch {
       // pilihan tetap kosong bila server tidak terjangkau
     }
