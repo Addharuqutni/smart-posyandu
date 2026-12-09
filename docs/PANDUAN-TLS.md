@@ -97,7 +97,7 @@ server {
 
     # Daftar path API harus sama dengan JALUR_API di klien/vite.config.js.
     # Tambahkan rute baru ke sini bila Express mendapat rute baru.
-    location ~ ^/(masuk|keluar|saya|akun-saya|sinkron|balita|kunjungan|validasi|pengguna|sesi|rekap|ekspor\.csv|kualitas|cadangan|posyandu|konten-publik|aktivitas|wali|sehat|metrik|waktu|impor)(/|$|\?) {
+    location ~ ^/(masuk|keluar|saya|akun-saya|sinkron|balita|kunjungan|validasi|pengguna|sesi|rekap|ekspor\.csv|ekspor\.xlsx|kualitas|cadangan|posyandu|konten-publik|aktivitas|wali|sehat|metrik|waktu|impor|panduan)(/|$|\?) {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;

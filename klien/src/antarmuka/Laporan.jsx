@@ -8,7 +8,8 @@ import {
   pulihkanDariBerkas,
   rekap,
   unduhCadangan,
-  unduhEkspor,
+  unduhEksporExcel,
+  unduhEksporTahunanExcel,
 } from '../jaringan/api.js'
 import { labelStatus } from '../logika/rentang.js'
 import Ikon from './Ikon.jsx'
@@ -104,6 +105,7 @@ export default function Laporan({ sesi }) {
   const [pesan, setPesan] = useState(null)
   const [mencadangkan, setMencadangkan] = useState(false)
   const [mengunduh, setMengunduh] = useState(null)
+  const [mengekspor, setMengekspor] = useState(null)
   const [konfirmPulih, setKonfirmPulih] = useState(null)
   const [memuatPratinjau, setMemuatPratinjau] = useState(null)
   const [memulihkan, setMemulihkan] = useState(false)
@@ -242,17 +244,42 @@ export default function Laporan({ sesi }) {
   async function ekspor() {
     setGalat(null)
     setPesan(null)
+    setMengekspor('bulanan')
     try {
-      const blob = await unduhEkspor(bulan)
+      const blob = await unduhEksporExcel(bulan, { denganNik: true })
       const alamat = URL.createObjectURL(blob)
       const tautan = document.createElement('a')
       tautan.href = alamat
-      tautan.download = `posyandu-${bulan}.csv`
+      tautan.download = `rekap-posyandu-${bulan}.xlsx`
       tautan.click()
       URL.revokeObjectURL(alamat)
-      setPesan(`Berkas CSV ${judulBulan(bulan)} diunduh.`)
+      setPesan(`Berkas Excel ${judulBulan(bulan)} diunduh (termasuk NIK dalam format teks).`)
     } catch {
       setGalat('Ekspor butuh koneksi ke server.')
+    } finally {
+      setMengekspor(null)
+    }
+  }
+
+  async function eksporTahunan() {
+    setGalat(null)
+    setPesan(null)
+    setMengekspor('tahunan')
+    try {
+      const blob = await unduhEksporTahunanExcel(tahunTerpilih, { denganNik: true })
+      const alamat = URL.createObjectURL(blob)
+      const tautan = document.createElement('a')
+      tautan.href = alamat
+      tautan.download = `rekap-tahunan-posyandu-${tahunTerpilih}.xlsx`
+      tautan.click()
+      URL.revokeObjectURL(alamat)
+      setPesan(
+        `Berkas Excel Rekap Tahunan ${tahunTerpilih} diunduh (sheet Rekap Tahunan, Rekap Per Anak, dan Januari–Desember tanpa data ganda).`,
+      )
+    } catch {
+      setGalat('Ekspor tahunan butuh koneksi ke server.')
+    } finally {
+      setMengekspor(null)
     }
   }
 
@@ -503,13 +530,28 @@ export default function Laporan({ sesi }) {
             )}
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-garis pt-3">
-              <p className="m-0 max-w-[42ch] text-padat text-teks-samar">
-                Ekspor dibubuhi cap waktu dan nama pemakai, serta dicatat di log audit.
+              <p className="m-0 max-w-[46ch] text-padat text-teks-samar">
+                Berkas Excel (.xlsx) 28 kolom e-PPGBM + lembar Ringkasan, lengkap dengan NIK, dibubuhi cap waktu dan dicatat di log audit.
               </p>
-              <button type="button" className="sekunder" onClick={ekspor}>
-                <Ikon nama="unduh" ukuran={18} />
-                Unduh CSV {judulBulan(bulan)}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="sekunder"
+                  onClick={ekspor}
+                  disabled={mengekspor !== null}
+                >
+                  <Ikon nama="unduh" ukuran={18} />
+                  {mengekspor === 'bulanan' ? 'Menyiapkan Excel…' : `Unduh Excel ${judulBulan(bulan)}`}
+                </button>
+                <button
+                  type="button"
+                  onClick={eksporTahunan}
+                  disabled={mengekspor !== null}
+                >
+                  <Ikon nama="unduh" ukuran={18} />
+                  {mengekspor === 'tahunan' ? 'Menyiapkan Tahunan…' : `Unduh Rekap Tahunan ${tahunTerpilih} (Excel)`}
+                </button>
+              </div>
             </div>
           </div>
         </>

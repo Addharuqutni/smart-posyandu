@@ -8,8 +8,9 @@ const { ubah, hapus, sisip, tulisTerotorisasi } = require('../domain/repositori'
 const { enkripsi, dekripsi } = require('../domain/rahasia')
 const { hitung, acuanTersedia, ACUAN_MAKS_BULAN } = require('../domain/status_gizi')
 const { hitungStatusWho, naikBeratBadan } = require('../domain/status_who')
-const { lahirDiterima } = require('../domain/usia')
+const { lahirDiterima, hariIniWib } = require('../domain/usia')
 const { hapusBalita } = require('../domain/balita')
+const { validasiUbahKunjungan } = require('../domain/kunjungan-admin')
 
 const router = express.Router()
 
@@ -440,6 +441,178 @@ router.get('/kunjungan', butuhLogin, async (minta, balas) => {
     kunjungan: baris.map((b) => ({ ...b, pengukuran: peta.get(b.id) ?? null })),
     waktu_server: new Date().toISOString(),
   })
+})
+
+router.patch('/kunjungan/:id', Admin, async (minta, balas, lanjut) => {
+  if (!POLA_UUID.test(minta.params.id)) {
+    return balas.status(422).json({ detail: 'id_tidak_sah' })
+  }
+  const sekarang = new Date().toISOString()
+  const metadata = {
+    penggunaId: minta.pengguna.id,
+    idPerangkat: 'server',
+    terjadiPada: sekarang,
+    ip: minta.ip,
+  }
+  try {
+    const hasil = await transaksi(async (klien) => {
+      const meta = { ...metadata, klien }
+      const satuDi = async (sql, nilai) => (await klien.query(sql, nilai)).rows[0] ?? null
+
+      const lama = await satuDi(
+        `SELECT k.*, b.tanggal_lahir, b.jenis_kelamin
+         FROM kunjungan k
+         JOIN balita b ON b.id = k.balita_id AND b.dihapus_pada IS NULL
+         WHERE k.id = $1 AND k.dihapus_pada IS NULL`,
+        [minta.params.id],
+      )
+      if (!lama) return { tidakAda: true }
+
+      const tanggalLahir = lama.tanggal_lahir instanceof Date
+        ? lama.tanggal_lahir.toISOString().slice(0, 10)
+        : String(lama.tanggal_lahir).slice(0, 10)
+      const tanggalLama = lama.tanggal_kunjungan instanceof Date
+        ? lama.tanggal_kunjungan.toISOString().slice(0, 10)
+        : String(lama.tanggal_kunjungan).slice(0, 10)
+
+      const cek = validasiUbahKunjungan(minta.body || {}, {
+        tanggalLahir,
+        tanggalLama,
+        statusLama: lama.status_kehadiran || 'hadir',
+        hariIni: hariIniWib(),
+      })
+      if (cek.salah) return { salah: cek.salah, pesan: cek.pesan }
+
+      const kunjunganBaru = await ubah(
+        'kunjungan',
+        lama.id,
+        { ...cek.kunjungan, terjadi_pada: sekarang },
+        meta,
+      )
+
+      const ukurSemua = await satuDi(
+        `SELECT * FROM pengukuran WHERE kunjungan_id = $1 LIMIT 1`,
+        [lama.id],
+      )
+      const ukurAktif = ukurSemua && !ukurSemua.dihapus_pada ? ukurSemua : null
+
+      let ukurBaru = null
+      if (cek.kunjungan.status_kehadiran === 'tidak_hadir') {
+        if (ukurAktif) {
+          await hapus('pengukuran', ukurAktif.id, meta)
+        }
+      } else {
+        const nilaiUkur = { ...cek.pengukuran, terjadi_pada: sekarang }
+        let idUkur
+        const sudahAdaStatusSebelumnya = Boolean(
+          lama.divalidasi_oleh ||
+          ukurAktif?.status_bb_u ||
+          ukurAktif?.status_tb_u ||
+          ukurAktif?.status_bb_tb ||
+          ukurAktif?.status_gizi,
+        )
+
+        if (ukurAktif) {
+          ukurBaru = await ubah('pengukuran', ukurAktif.id, nilaiUkur, meta)
+          idUkur = ukurAktif.id
+        } else if (ukurSemua) {
+          // Hidupkan kembali baris pengukuran yang pernah dihapus lunak agar tidak melanggar UNIQUE(kunjungan_id).
+          const hidup = await klien.query(
+            `UPDATE pengukuran
+             SET berat_kg = $1, tinggi_cm = $2, lingkar_kepala_cm = $3,
+                 lingkar_lengan_atas_cm = $4, cara_ukur_tinggi = $5,
+                 dihapus_pada = NULL, terjadi_pada = $6, diperbarui_pada = now(),
+                 versi = versi + 1, id_perangkat = 'server'
+             WHERE id = $7
+             RETURNING *`,
+            [
+              nilaiUkur.berat_kg, nilaiUkur.tinggi_cm, nilaiUkur.lingkar_kepala_cm,
+              nilaiUkur.lingkar_lengan_atas_cm, nilaiUkur.cara_ukur_tinggi,
+              sekarang, ukurSemua.id,
+            ],
+          )
+          ukurBaru = hidup.rows[0]
+          idUkur = ukurSemua.id
+          await klien.query(
+            `INSERT INTO log_audit
+               (id, pengguna_id, id_perangkat, nama_tabel, id_baris, aksi,
+                nilai_lama, nilai_baru, alamat_ip, terjadi_pada, diterima_pada)
+             VALUES (gen_random_uuid(), $1, 'server', 'pengukuran', $2, 'ubah',
+                     NULL, $3, $4, $5, now())`,
+            [minta.pengguna.id, idUkur, JSON.stringify(nilaiUkur), minta.ip ?? null, sekarang],
+          )
+        } else {
+          idUkur = require('node:crypto').randomUUID()
+          ukurBaru = await sisip(
+            'pengukuran',
+            { id: idUkur, kunjungan_id: lama.id, ...nilaiUkur },
+            meta,
+          )
+        }
+
+        // Hitung ulang status gizi WHO 2006 & persen median bila kunjungan sudah divalidasi/dinilai.
+        if (sudahAdaStatusSebelumnya) {
+          const usiaBln = cek.kunjungan.usia_bulan
+          const adaAcuan = acuanTersedia(usiaBln)
+          const acuan = adaAcuan
+            ? await satuDi(
+                `SELECT median_berat_kg, sumber FROM acuan_berat_umur
+                 WHERE usia_bulan = $1 AND jenis_kelamin = $2 AND dihapus_pada IS NULL
+                 ORDER BY dibuat_pada DESC LIMIT 1`,
+                [usiaBln, lama.jenis_kelamin],
+              )
+            : null
+          const giziLama = acuan ? hitung(nilaiUkur.berat_kg, acuan.median_berat_kg, acuan.sumber) : null
+          const sebelumnya = await satuDi(
+            `SELECT p.berat_kg FROM kunjungan k
+             JOIN pengukuran p ON p.kunjungan_id = k.id AND p.dihapus_pada IS NULL
+             WHERE k.balita_id = $1 AND k.dihapus_pada IS NULL
+               AND k.id <> $2
+               AND k.tanggal_kunjungan < $3
+             ORDER BY k.tanggal_kunjungan DESC LIMIT 1`,
+            [lama.balita_id, lama.id, cek.kunjungan.tanggal_kunjungan],
+          )
+          const who = hitungStatusWho({
+            jenisKelamin: lama.jenis_kelamin,
+            tanggalLahir,
+            tanggalKunjungan: cek.kunjungan.tanggal_kunjungan,
+            beratKg: nilaiUkur.berat_kg,
+            tinggiCm: nilaiUkur.tinggi_cm,
+            caraUkur: nilaiUkur.cara_ukur_tinggi,
+          })
+          const naik = naikBeratBadan(nilaiUkur.berat_kg, sebelumnya?.berat_kg)
+          ukurBaru = await tulisTerotorisasi(
+            'pengukuran',
+            idUkur,
+            {
+              ...(giziLama ?? {
+                persen_median: null,
+                status_gizi: null,
+                sumber_status: adaAcuan ? null : 'acuan_tidak_tersedia',
+              }),
+              ...who,
+              naik_berat_badan: naik,
+            },
+            meta,
+          )
+        }
+      }
+
+      return { kunjungan: { ...kunjunganBaru, pengukuran: ukurBaru } }
+    })
+
+    if (hasil.tidakAda) return balas.status(404).json({ detail: 'kunjungan_tidak_ditemukan' })
+    if (hasil.salah) return balas.status(422).json({ detail: hasil.salah, pesan: hasil.pesan })
+    balas.json(hasil.kunjungan)
+  } catch (salah) {
+    if (salah.code === '23505') {
+      return balas.status(409).json({
+        detail: 'kunjungan_tanggal_sama',
+        pesan: 'Balita sudah memiliki catatan kunjungan pada tanggal tersebut.',
+      })
+    }
+    lanjut(salah)
+  }
 })
 
 router.get('/validasi', butuhPeran('nakes', 'admin_desa'), async (minta, balas) => {

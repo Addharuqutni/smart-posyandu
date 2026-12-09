@@ -85,7 +85,7 @@ export function layarDari(lokasi, peran, bawaan, muatan) {
 export function bolehDibuka(nama, peran) {
   if (!peran) return ['masuk', 'publik', 'cek-anak'].includes(nama)
   if (peran === 'kader') return ['beranda', 'baru', 'catat', 'riwayat', 'konten'].includes(nama)
-  if (peran === 'nakes') return ['validasi', 'konten'].includes(nama)
+  if (peran === 'nakes') return ['validasi', 'balita', 'riwayat', 'konten'].includes(nama)
   if (peran === 'admin_desa') return ['balita', 'riwayat', 'laporan', 'posyandu', 'pengguna', 'konten', 'log'].includes(nama)
   return false
 }

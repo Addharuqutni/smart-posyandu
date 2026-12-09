@@ -254,6 +254,11 @@ export function kunjunganBalita(id, batas = 500) {
   return minta(`/kunjungan?balita_id=${encodeURIComponent(id)}&batas=${batas}`)
 }
 
+/** Admin desa menyunting catatan kunjungan dan pengukurannya sekaligus. */
+export function ubahKunjungan(id, muatan) {
+  return minta(`/kunjungan/${encodeURIComponent(id)}`, { metode: 'PATCH', isi: muatan })
+}
+
 export function buatBalita(muatan) {
   return minta('/balita', { metode: 'POST', isi: muatan })
 }
@@ -362,10 +367,41 @@ export function cabutSesi(id) {
   return minta(`/sesi/${id}`, { metode: 'DELETE' })
 }
 
-export async function unduhEkspor(bulan) {
+export async function unduhEksporExcel(bulan, { denganNik = true } = {}) {
   let jawab
+  const query = `bulan=${encodeURIComponent(bulan)}${denganNik ? '&nik=1' : '&nik=0'}`
   try {
-    jawab = await fetch(`${AKAR}/ekspor.csv?bulan=${bulan}`, {
+    jawab = await fetch(`${AKAR}/ekspor.xlsx?${query}`, {
+      headers: KEPALA_DASAR,
+      credentials: 'include',
+    })
+  } catch {
+    throw new GagalJaringan()
+  }
+  if (!jawab.ok) throw await galatDari(jawab, '/ekspor.xlsx')
+  return jawab.blob()
+}
+
+export async function unduhEksporTahunanExcel(tahun, { denganNik = true } = {}) {
+  let jawab
+  const query = `tahun=${encodeURIComponent(tahun)}${denganNik ? '&nik=1' : '&nik=0'}`
+  try {
+    jawab = await fetch(`${AKAR}/rekap/ekspor-tahunan.xlsx?${query}`, {
+      headers: KEPALA_DASAR,
+      credentials: 'include',
+    })
+  } catch {
+    throw new GagalJaringan()
+  }
+  if (!jawab.ok) throw await galatDari(jawab, '/rekap/ekspor-tahunan.xlsx')
+  return jawab.blob()
+}
+
+export async function unduhEkspor(bulan, { denganNik = true } = {}) {
+  let jawab
+  const query = `bulan=${encodeURIComponent(bulan)}${denganNik ? '&nik=1' : ''}`
+  try {
+    jawab = await fetch(`${AKAR}/ekspor.csv?${query}`, {
       headers: KEPALA_DASAR,
       credentials: 'include',
     })
@@ -374,6 +410,14 @@ export async function unduhEkspor(bulan) {
   }
   if (!jawab.ok) throw await galatDari(jawab, '/ekspor.csv')
   return jawab.blob()
+}
+
+export function daftarPanduanPublik() {
+  return minta('/panduan')
+}
+
+export function tautanPanduan(kode) {
+  return `${AKAR}/panduan/${encodeURIComponent(kode)}`
 }
 
 /**

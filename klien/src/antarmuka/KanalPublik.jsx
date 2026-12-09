@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { daftarKontenPublik, daftarPosyanduPublik } from '../jaringan/api.js'
+import { daftarKontenPublik, daftarPanduanPublik, daftarPosyanduPublik, tautanPanduan } from '../jaringan/api.js'
 import {
   blokTanggal,
   formatJadwal,
@@ -57,6 +57,54 @@ const EDUKASI_KESEHATAN = [
   },
 ]
 
+const PANDUAN_PERAN_BAWAAN = [
+  {
+    kode: 'kader',
+    ikon: 'kunjungan',
+    peran: 'Kader Posyandu',
+    judul: 'Panduan Kader Posyandu',
+    deskripsi: 'Langkah mendaftar balita baru, mencatat penimbangan luring di tablet, melihat riwayat anak, dan sinkronisasi data.',
+    nama_berkas: 'Panduan-Smart-Posyandu-Kader.pdf',
+    format: 'PDF',
+    ukuran_byte: null,
+    tersedia: true,
+  },
+  {
+    kode: 'nakes',
+    ikon: 'cek',
+    peran: 'Tenaga Kesehatan',
+    judul: 'Panduan Tenaga Kesehatan (Nakes)',
+    deskripsi: 'Tata cara memvalidasi kunjungan posyandu, memantau status gizi WHO, menyetujui jadwal publik, dan mencatat tindak lanjut.',
+    nama_berkas: 'Panduan-Smart-Posyandu-Nakes.pdf',
+    format: 'PDF',
+    ukuran_byte: null,
+    tersedia: true,
+  },
+  {
+    kode: 'admin',
+    ikon: 'rekap',
+    peran: 'Admin Desa',
+    judul: 'Panduan Admin Desa',
+    deskripsi: 'Panduan kelola data balita & impor e-PPGBM, akun petugas, posyandu, konten kanal publik, rekap bulanan, dan cadangan data.',
+    nama_berkas: 'Panduan-Smart-Posyandu-Admin.pdf',
+    format: 'PDF',
+    ukuran_byte: null,
+    tersedia: true,
+  },
+]
+
+const IKON_PANDUAN = {
+  kader: 'kunjungan',
+  nakes: 'cek',
+  admin: 'rekap',
+}
+
+function formatUkuranBerkas(byte) {
+  if (!Number.isFinite(byte) || byte <= 0) return null
+  if (byte >= 1024 * 1024) return `${(byte / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
+  return `${Math.max(1, Math.round(byte / 1024))} KB`
+}
+
 // Pemetaan ikon kartu layanan dari kata kunci judul. Ditelusuri berurutan;
 // yang pertama cocok menang, jadi letakkan pola paling khas di atas.
 const IKON_LAYANAN = [
@@ -82,6 +130,7 @@ function keBagian(id) {
 export default function KanalPublik({ keLogin, keCekAnak }) {
   const [daftarPos, setDaftarPos] = useState([])
   const [daftarKonten, setDaftarKonten] = useState([])
+  const [daftarPanduan, setDaftarPanduan] = useState(PANDUAN_PERAN_BAWAAN)
   const [memuat, setMemuat] = useState(true)
   const [galat, setGalat] = useState(null)
   const [percobaan, setPercobaan] = useState(0)
@@ -91,11 +140,23 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
     let hidup = true
     setMemuat(true)
     setGalat(null)
-    Promise.all([daftarPosyanduPublik(), daftarKontenPublik()])
-      .then(([resPos, resKonten]) => {
+    Promise.all([
+      daftarPosyanduPublik(),
+      daftarKontenPublik(),
+      daftarPanduanPublik().catch(() => null),
+    ])
+      .then(([resPos, resKonten, resPanduan]) => {
         if (!hidup) return
         setDaftarPos(resPos.posyandu ?? [])
         setDaftarKonten(resKonten.konten ?? [])
+        if (Array.isArray(resPanduan?.panduan) && resPanduan.panduan.length > 0) {
+          setDaftarPanduan(
+            resPanduan.panduan.map((p) => ({
+              ...p,
+              ikon: IKON_PANDUAN[p.kode] ?? 'unduh',
+            })),
+          )
+        }
       })
       .catch(() => {
         if (!hidup) return
@@ -804,6 +865,75 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
             </div>
           </div>
         </section>
+        {/* Bagian F: Unduh Panduan Penggunaan per Peran */}
+        <section
+          id="panduan"
+          aria-labelledby="judul-panduan"
+          className="muncul bagian-tunda border-b border-garis bg-kartu py-14 max-sempit:py-10"
+        >
+          <div className="mx-auto max-w-lebar px-6 max-sempit:px-4">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="judul-panduan" className="rubrik">
+                  Panduan Penggunaan Sistem
+                </h2>
+                <p className="mt-2 mb-0 max-w-[62ch] text-isi leading-relaxed text-teks-redup">
+                  Unduh buku panduan resmi Smart Posyandu dalam format PDF sesuai peran petugas.
+                </p>
+              </div>
+              <span className="rounded-full border border-hijau-300/60 bg-hijau-100 px-3 py-1 text-2xs font-bold text-[var(--teks-aksen)]">
+                {daftarPanduan.length} Panduan PDF
+              </span>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-3">
+              {daftarPanduan.map((item) => {
+                const ukuran = formatUkuranBerkas(item.ukuran_byte)
+                return (
+                  <article
+                    key={item.kode}
+                    className="flex flex-col justify-between rounded-sedang border border-garis-kuat/70 bg-kartu p-5 shadow-kontrol-naik transition-all duration-180 ease-ui hover:-translate-y-0.5 hover:border-hijau-desa/50 hover:shadow-naik"
+                  >
+                    <div>
+                      <div className="mb-3.5 flex items-center justify-between gap-2">
+                        <span
+                          className="grid size-11 shrink-0 place-items-center rounded-kecil bg-hijau-100 text-[var(--teks-aksen)]"
+                          aria-hidden="true"
+                        >
+                          <Ikon nama={item.ikon ?? 'unduh'} ukuran={20} />
+                        </span>
+                        <span className="inline-flex items-center rounded-mikro border border-emas/45 bg-emas/15 px-2.5 py-0.5 text-2xs font-bold tracking-[0.06em] text-[var(--teks-aksen)] uppercase">
+                          {item.peran}
+                        </span>
+                      </div>
+                      <h3 className="m-0 text-dasar font-bold leading-snug text-[var(--teks-aksen)]">
+                        {item.judul}
+                      </h3>
+                      <p className="m-0 mt-2 text-padat leading-relaxed text-teks-redup">
+                        {item.deskripsi}
+                      </p>
+                    </div>
+
+                    <footer className="mt-5 flex flex-col gap-2.5 border-t border-garis pt-4">
+                      <div className="flex items-center justify-between text-2xs text-teks-samar">
+                        <span className="font-semibold text-teks-redup">Dokumen {item.format || 'PDF'}</span>
+                        {ukuran && <span className="tabular-nums">{ukuran}</span>}
+                      </div>
+                      <a
+                        href={tautanPanduan(item.kode)}
+                        download={item.nama_berkas}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-kecil bg-hijau-800 px-4 py-2 text-padat font-bold text-white no-underline shadow-kontrol transition-colors duration-150 ease-ui hover:bg-hijau-tua hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hijau-800"
+                      >
+                        <Ikon nama="unduh" ukuran={16} />
+                        <span>Unduh Panduan PDF</span>
+                      </a>
+                    </footer>
+                  </article>
+                )
+              })}
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* 4. Kaki Halaman (Footer) */}
@@ -902,6 +1032,18 @@ export default function KanalPublik({ keLogin, keCekAnak }) {
                     className="inline-flex cursor-pointer items-center gap-1.5 text-teks-redup no-underline underline-offset-4 transition-colors hover:text-[var(--teks-aksen)] hover:underline"
                   >
                     Alur Datang ke Posyandu
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#panduan"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      keBagian('panduan')
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-teks-redup no-underline underline-offset-4 transition-colors hover:text-[var(--teks-aksen)] hover:underline"
+                  >
+                    Panduan Penggunaan (PDF)
                   </a>
                 </li>
                 </ul>

@@ -250,6 +250,7 @@ function buatAplikasi() {
   aplikasi.use(require('./routes/konten'))
   aplikasi.use(require('./routes/aktivitas'))
   aplikasi.use(require('./routes/impor'))
+  aplikasi.use(require('./routes/panduan'))
 
   aplikasi.use((minta, balas) => {
     balas.status(404).json({ detail: 'endpoint_tidak_ditemukan' })

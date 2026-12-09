@@ -12,20 +12,25 @@ Data pada gambar berikut adalah **data contoh**, bukan data warga.
 
 **Kanal publik** — jadwal, layanan, dan pengumuman yang bisa dibuka warga tanpa login.
 
+![Halaman Cek Perkembangan Anak dengan penjelasan status gizi, grafik berat badan, dan riwayat kunjungan beserta LiLA](docs/screenshot/cek-anak.png)
+
+**Cek Perkembangan Anak** — pemantauan berat, tinggi, lingkar kepala, LiLA, grafik pertumbuhan, dan keterangan gizi anak dalam bahasa sehari-hari untuk orang tua/wali.
+
 ![Halaman masuk petugas dengan form username dan kata sandi](docs/screenshot/masuk.png)
 
 **Masuk petugas** — akses kader, nakes, dan admin desa.
 
-![Daftar balita kader dengan ringkasan dan status gizi](docs/screenshot/beranda-kader.png)
+![Daftar balita kader lintas posyandu dengan ringkasan, filter posyandu, dan status gizi](docs/screenshot/beranda-kader.png)
 
-**Beranda kader** — daftar balita, indikator yang sudah diukur, dan status gizi terakhir.
+**Beranda kader** — daftar balita se-desa dengan saringan Posyandu, indikator yang sudah diukur, dan status gizi terakhir.
 
-![Rekap bulanan admin dengan sebaran status gizi](docs/screenshot/rekap-admin.png)
+![Layar Data Balita admin dengan kartu Impor e-PPGBM dan tabel balita terdaftar se-desa](docs/screenshot/balita-admin.png)
 
-**Rekap admin** — ringkasan kunjungan bulanan, sebaran status gizi, dan ekspor CSV.
+**Data Balita & Impor e-PPGBM** — admin desa langsung melihat seluruh balita terdaftar se-desa serta dapat mengunggah berkas Excel/CSV e-PPGBM bulanan dengan pencocokan otomatis tanpa menggandakan.
 
-**Impor e-PPGBM** — di layar Balita, admin desa mengunggah Excel/CSV bulanan;
-balita dicocokkan, kunjungan ditambahkan atau diperbarui tanpa menggandakan.
+![Rekap bulanan admin dengan sebaran status gizi WHO 2006](docs/screenshot/rekap-admin.png)
+
+**Rekap admin** — ringkasan kunjungan bulanan, sebaran status gizi tiga indikator WHO 2006 (BB/U, TB/U, BB/TB), dan ekspor CSV 28 kolom e-PPGBM.
 
 ---
 
@@ -34,10 +39,10 @@ balita dicocokkan, kunjungan ditambahkan atau diperbarui tanpa menggandakan.
 Fitur disesuaikan dengan peran pengguna:
 
 ### 1. Kader Posyandu
-- **Daftar & Pencarian Balita:** Menampilkan data balita per posyandu dengan status gizi terkini (BB/U WHO 2006 / status lama) dan indikator balita yang sudah/belum diukur bulan ini.
+- **Daftar & Pencarian Balita:** Menampilkan data balita lintas Posyandu se-desa (kader tidak lagi terikat satu Posyandu, tersedia saringan Posyandu) dengan status gizi terkini (BB/U WHO 2006 / status lama) dan indikator balita yang sudah/belum diukur bulan ini.
 - **Pencatatan Kunjungan & Pengukuran:** Input berat badan, tinggi badan, lingkar kepala, LiLA (lingkar lengan atas, 8–30 cm), cara ukur (terlentang/berdiri), status kehadiran, catatan khusus, serta pemeriksaan & program (**KPSP**, **Kelas Ibu Balita**, dan **MBG**). Mendukung penyimpanan draf otomatis.
-- **Pendaftaran Balita Baru:** Mendaftarkan balita (termasuk berat lahir dan panjang lahir) beserta data wali/orang tua (termasuk RT/RW) secara langsung dari tablet kader saat di lapangan.
-- **Grafik Tumbuh Kembang & Riwayat:** Melihat kurva pertumbuhan berat/umur (KMS) berbasis Chart.js, riwayat kunjungan bulanan balita (termasuk LiLA dan status BB/U), serta tabel pemeriksaan & program (KPSP, Kelas Ibu Balita, MBG). Dapat diakses langsung lewat `/app/riwayat/<id-balita>`.
+- **Pendaftaran Balita Baru:** Mendaftarkan balita (termasuk berat lahir dan panjang lahir) beserta data wali/orang tua (termasuk RT/RW) ke Posyandu tujuan secara langsung dari tablet kader saat di lapangan.
+- **Grafik Tumbuh Kembang & Riwayat:** Melihat kurva pertumbuhan berat/umur (KMS) berbasis SVG murni yang ringan, riwayat kunjungan bulanan balita (termasuk LiLA dan status BB/U), serta tabel pemeriksaan & program (KPSP, Kelas Ibu Balita, MBG). Dapat diakses langsung lewat `/app/riwayat/<id-balita>`.
 - **Mode Luring & Sinkronisasi Otomatis:** Pencatatan tetap berjalan tanpa jaringan internet; data otomatis terkirim begitu kembali online dengan indikator antrean sinkronisasi.
 
 ### 2. Petugas Kesehatan / Bidan (Nakes)
@@ -45,9 +50,9 @@ Fitur disesuaikan dengan peran pengguna:
 - **Pemberian Tindak Lanjut:** Catatan rujukan atau intervensi untuk balita dengan status gizi berisiko (kurang/gizi buruk/stunting).
 
 ### 3. Admin Desa
-- **Kelola Data Balita & Impor e-PPGBM:** Tambah, perbarui, dan nonaktifkan data master balita se-desa (jika hanya ada satu Posyandu, daftar langsung termuat otomatis), serta unggah berkas **e-PPGBM** (`.xlsx`, `.xls`, `.csv`) dengan pratinjau sebelum simpan dan pencocokan balita tanpa menggandakan.
+- **Kelola Data Balita & Impor e-PPGBM:** Tambah, perbarui, dan nonaktifkan data master balita se-desa (daftar langsung tampil penuh tanpa harus memilih Posyandu lebih dulu), serta unggah berkas **e-PPGBM** (`.xlsx`, `.xls`, `.csv`) dengan pratinjau sebelum simpan dan pencocokan balita tanpa menggandakan.
 - **Laporan & Rekap Bulanan:** Rekapitulasi cakupan posyandu, sebaran status gizi tiga indikator WHO 2006 (**BB/U**, **TB/U**, **BB/TB**) plus indikator persen median lama, dan ekspor **CSV 28 kolom format e-PPGBM**.
-- **Manajemen Akun:** Pengelolaan akun pengguna (kader, nakes, admin) dan penugasan ke posyandu masing-masing.
+- **Manajemen Akun:** Pengelolaan akun pengguna (kader, nakes, admin) tanpa mewajibkan pemilihan satu Posyandu.
 - **Pencadangan & Pemulihan Basis Data:** Unduh cadangan berkala, pulihkan data, dan pantau status cadangan langsung dari antarmuka.
 - **Kelola Konten Kanal Publik:** Menulis jadwal, informasi layanan, pengumuman desa, dan materi edukasi yang tayang ke warga.
 
@@ -61,7 +66,7 @@ Fitur disesuaikan dengan peran pengguna:
 ### 5. Cek Perkembangan Anak (wali, tanpa akun)
 - **Riwayat Anak:** Orang tua/wali melihat riwayat pengukuran anaknya dengan mencocokkan nama lengkap + NIK anak **dan tanggal lahir** (dipilih lewat dropdown Hari, Bulan, Tahun) — hanya kunjungan yang sudah divalidasi nakes yang tampil.
 - **Sesi Terbatas:** Sesi baca 30 menit, cookie terpisah dari sesi petugas, dan hanya satu balita per sesi.
-- **Riwayat Visual:** Kartu identitas, empat angka ringkasan (kunjungan, berat, tinggi, status gizi), grafik berat badan, dan tabel riwayat yang berubah jadi kartu bertumpuk di ponsel.
+- **Riwayat Visual:** Kartu identitas, banner penjelasan status gizi dalam bahasa sehari-hari beserta tren kenaikan/penurunan berat, empat angka ringkasan (kunjungan, berat, tinggi, status gizi), grafik berat badan interaktif, serta riwayat kunjungan lengkap (termasuk lingkar kepala dan **LiLA**) yang berubah menjadi kartu 2×2 di ponsel.
 
 ### 6. Fitur Umum & Keamanan
 - **Log Aktivitas:** Catatan audit masuk, keluar, percobaan gagal, dan perubahan data — hanya untuk admin desa.

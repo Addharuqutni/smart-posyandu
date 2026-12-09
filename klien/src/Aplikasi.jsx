@@ -340,6 +340,7 @@ export default function Aplikasi() {
   }
   if (peran === 'nakes') {
     navigasi.push({ nama: 'validasi', label: 'Validasi' })
+    navigasi.push({ nama: 'balita', label: 'Balita' })
     navigasi.push({ nama: 'konten', label: 'Jadwal' })
   }
   if (peran === 'admin_desa') {
@@ -395,7 +396,7 @@ export default function Aplikasi() {
         sesi={sesi}
         balita={layar.balita}
         versiData={versiData}
-        kembali={() => pindah({ nama: peran === 'admin_desa' ? 'balita' : 'beranda' })}
+        kembali={() => pindah({ nama: peran === 'kader' ? 'beranda' : 'balita' })}
         setelahUbah={
           kader
             ? async () => {

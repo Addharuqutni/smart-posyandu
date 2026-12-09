@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { cariBalitaWali, keluarWali, riwayatWali } from '../jaringan/api.js'
 import { kelasStatus, kelasUkur, labelStatus, labelUkur } from '../logika/rentang.js'
 import { inisial } from '../logika/nama.js'
 import { usiaRingkas } from '../logika/waktu.js'
+import { daftarTahunKunjungan, ringkasTahunan, saringKunjunganTahun } from '../logika/rekap-tahunan.js'
 import { BarisPetak, Petak } from './Bersama.jsx'
 import Ikon from './Ikon.jsx'
 import KepalaPublik from './KepalaPublik.jsx'
+
+// Generator PDF dimuat malas hanya saat tombol Unduh PDF ditekan agar bundel awal publik tetap ringan.
+const muatPdfRekap = () => import('../logika/pdf-rekap-tahunan.js')
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const NAMA_BULAN = [
@@ -281,6 +285,9 @@ export default function CekAnak({ kePublik }) {
   const [galat, setGalat] = useState(null)
   const [memuat, setMemuat] = useState(true)
   const [mencari, setMencari] = useState(false)
+  const [tahunPdf, setTahunPdf] = useState('')
+  const [mengunduhPdf, setMengunduhPdf] = useState(false)
+  const [galatPdf, setGalatPdf] = useState(null)
 
   // Rentang umur balita (0–84 bulan / 0–7 tahun penuh): mundur 7 tahun dari tahun berjalan.
   const tahunSekarang = new Date().getFullYear()
@@ -351,10 +358,48 @@ export default function CekAnak({ kePublik }) {
     try { await keluarWali() } catch { /* cookie kedaluwarsa sendiri */ }
     setData(null)
     setGalat(null)
+    setGalatPdf(null)
+    setTahunPdf('')
     setKunci('')
     setHari('')
     setBulan('')
     setTahun('')
+  }
+
+  const daftarTahunPdf = useMemo(() => {
+    if (!data?.kunjungan?.length) return []
+    return daftarTahunKunjungan(data.kunjungan)
+  }, [data])
+
+  const tahunPdfTerpilih = daftarTahunPdf.includes(tahunPdf) ? tahunPdf : (daftarTahunPdf[0] ?? '')
+
+  async function unduhRekapPdf() {
+    if (!data || !tahunPdfTerpilih || mengunduhPdf) return
+    setGalatPdf(null)
+    setMengunduhPdf(true)
+    try {
+      const barisTahun = saringKunjunganTahun(data.kunjungan, tahunPdfTerpilih, data.balita?.tanggal_lahir)
+      const ringkasTahun = ringkasTahunan(barisTahun)
+      const akhir = ringkasTahun.ukurTerakhir
+      const catatanAwam = panduanStatusAwam(
+        akhir?.status_bb_u ?? akhir?.status_gizi ?? null,
+        akhir?.sumber_status ?? null,
+      )
+      const { unduhPdfRekapTahunan } = await muatPdfRekap()
+      await unduhPdfRekapTahunan({
+        mode: 'wali',
+        tahun: tahunPdfTerpilih,
+        balita: data.balita,
+        wali: data.balita.wali ?? [],
+        ibuKandung: data.balita.nama_ibu_kandung ?? null,
+        kunjungan: data.kunjungan,
+        catatanAwam,
+      })
+    } catch {
+      setGalatPdf('Gagal menyiapkan berkas PDF. Silakan coba lagi.')
+    } finally {
+      setMengunduhPdf(false)
+    }
   }
 
   const statusKodeTerakhir = data
@@ -720,7 +765,7 @@ export default function CekAnak({ kePublik }) {
 
             {/* Riwayat kunjungan: kartu nyaman di HP, tabel rapi di tablet & desktop */}
             <section className="kartu" aria-labelledby="judul-riwayat-kunjungan">
-              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 id="judul-riwayat-kunjungan" className="m-0 text-dasar font-bold text-teks">
                     Riwayat kunjungan
@@ -730,11 +775,46 @@ export default function CekAnak({ kePublik }) {
                   </p>
                 </div>
                 {data.kunjungan.length > 0 && (
-                  <span className="rounded-mikro border border-garis bg-latar px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-teks-redup">
-                    {data.kunjungan.length} catatan
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2 max-saku:w-full">
+                    <span className="rounded-mikro border border-garis bg-latar px-2.5 py-1 text-2xs font-semibold tabular-nums text-teks-redup">
+                      {data.kunjungan.length} catatan
+                    </span>
+                    {daftarTahunPdf.length > 0 && (
+                      <>
+                        <select
+                          aria-label="Pilih tahun rekap PDF"
+                          value={tahunPdfTerpilih}
+                          onChange={(e) => setTahunPdf(e.target.value)}
+                          disabled={mengunduhPdf}
+                          className="min-h-10 w-auto min-w-[5.25rem] flex-none rounded-kecil border border-garis-kuat bg-kartu py-1.5 pr-7 pl-2.5 text-padat font-semibold text-teks"
+                        >
+                          {daftarTahunPdf.map((th) => (
+                            <option key={th} value={th}>
+                              {th}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={unduhRekapPdf}
+                          disabled={mengunduhPdf}
+                          className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-kecil bg-hijau-800 px-3.5 py-2 text-padat font-bold text-white shadow-kontrol transition-colors duration-150 ease-ui hover:bg-hijau-tua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hijau-800 disabled:cursor-progress disabled:opacity-70 max-saku:flex-1"
+                        >
+                          <Ikon nama="unduh" ukuran={16} />
+                          <span>{mengunduhPdf ? 'Menyiapkan PDF…' : `Unduh Rekap ${tahunPdfTerpilih} (PDF)`}</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
+
+              {galatPdf && (
+                <div className="mb-3 flex items-start gap-2 rounded-kecil border border-merah-200 bg-merah-50 px-3 py-2.5 text-padat font-semibold text-merah-800" role="alert">
+                  <Ikon nama="peringatan" ukuran={17} />
+                  <span>{galatPdf}</span>
+                </div>
+              )}
 
               {data.kunjungan.length === 0 ? (
                 <div className="rounded-kecil border border-dashed border-garis-kuat bg-latar px-4 py-6 text-center">

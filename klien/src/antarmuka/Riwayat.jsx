@@ -1,17 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { labelUkur, kelasUkur, LABEL, RENTANG, periksaRentang } from '../logika/rentang.js'
 import { rapikanDesimal } from '../logika/angka'
 import { usiaBulan, tanggalHariIni, sekarangIso } from '../logika/waktu.js'
 import { inisial } from '../logika/nama.js'
+import { daftarTahunKunjungan } from '../logika/rekap-tahunan.js'
 import Ikon from './Ikon.jsx'
 import Bantuan from './Bantuan.jsx'
-import { BarisPetak, Kosong, Petak, Layar } from './Bersama.jsx'
-import { detailBalita, detailPosyandu, kirimSinkron, kunjunganBalita } from '../jaringan/api.js'
+import { BarisPetak, Kosong, Modal, Petak, Layar } from './Bersama.jsx'
+import { detailBalita, detailPosyandu, kirimSinkron, kunjunganBalita, ubahKunjungan } from '../jaringan/api.js'
 
-// Impor dinamis agar Admin Desa tidak mengunduh Dexie (~100 KB) saat membuka riwayat.
+// Impor dinamis agar Admin Desa tidak mengunduh Dexie (~100 KB) saat membuka riwayat,
+// dan generator PDF hanya dimuat saat tombol Unduh PDF ditekan.
 const muatDb = () => import('../penyimpanan/db.js')
 const muatKunjunganLokal = () => import('../penyimpanan/kunjungan.js')
 const muatBalitaLokal = () => import('../penyimpanan/balita.js')
+const muatPdfRekap = () => import('../logika/pdf-rekap-tahunan.js')
 
 // Detail Posyandu jarang berubah selama satu sesi kerja; simpan di memori.
 const cachePosyandu = new Map()
@@ -225,16 +228,24 @@ function GrafikBeratRiwayat({ data }) {
 
 /** Riwayat ukur + grafik berat + sunting yang belum divalidasi (F-07, F-08). */
 export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, setelahUbah }) {
-  // Admin desa membuka riwayat tanpa Dexie terisi, jadi data balita dan
+  // Admin desa dan nakes membuka riwayat tanpa Dexie terisi, jadi data balita dan
   // kunjungannya diambil langsung dari server. Kader memakai salinan lokal.
   const kader = sesi?.pengguna?.peran === 'kader'
+  const nakes = sesi?.pengguna?.peran === 'nakes'
+  const admin = sesi?.pengguna?.peran === 'admin_desa'
   const [balita, setBalita] = useState(awal)
   const [baris, setBaris] = useState([])
   const [wali, setWali] = useState(awal.wali ?? [])
   const [ibuKandung, setIbuKandung] = useState(awal.nama_ibu_kandung ?? null)
   const [posyandu, setPosyandu] = useState(null)
   const [sunting, setSunting] = useState(null)
+  const [suntingKunjungan, setSuntingKunjungan] = useState(null)
+  const [menyimpanKunjungan, setMenyimpanKunjungan] = useState(false)
+  const [galatSunting, setGalatSunting] = useState(null)
+  const [pesan, setPesan] = useState(null)
   const [galat, setGalat] = useState(null)
+  const [tahunPdf, setTahunPdf] = useState('')
+  const [mengunduhPdf, setMengunduhPdf] = useState(false)
 
   async function muat() {
     let kunjungan = []
@@ -369,12 +380,142 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
     setSunting((lama) => ({ ...lama, [kolom]: rapikanDesimal(nilai) }))
   }
 
+  /** Buka modal penyuntingan catatan kunjungan lengkap khusus Admin Desa. */
+  function bukaSuntingAdmin(b) {
+    setGalatSunting(null)
+    setPesan(null)
+    const tgl = String(b.tanggal_kunjungan ?? '').slice(0, 10)
+    const u = b.pengukuran
+    const usiaKunj = balita.tanggal_lahir && tgl ? usiaBulan(balita.tanggal_lahir, tgl) : null
+    const caraBawaan = u?.cara_ukur_tinggi ?? (usiaKunj != null && usiaKunj >= 24 ? 'berdiri' : 'terlentang')
+    setSuntingKunjungan({
+      id: b.id,
+      divalidasi_oleh: b.divalidasi_oleh ?? null,
+      tanggal_kunjungan: tgl,
+      status_kehadiran: b.status_kehadiran === 'tidak_hadir' || (!u && b.status_kehadiran !== 'hadir')
+        ? 'tidak_hadir'
+        : 'hadir',
+      berat_kg: u?.berat_kg != null ? String(u.berat_kg) : '',
+      tinggi_cm: u?.tinggi_cm != null ? String(u.tinggi_cm) : '',
+      lingkar_kepala_cm: u?.lingkar_kepala_cm != null ? String(u.lingkar_kepala_cm) : '',
+      lingkar_lengan_atas_cm: u?.lingkar_lengan_atas_cm != null ? String(u.lingkar_lengan_atas_cm) : '',
+      cara_ukur_tinggi: caraBawaan,
+      kpsp: b.kpsp ?? '',
+      kelas_ibu_balita: b.kelas_ibu_balita === true ? 'true' : b.kelas_ibu_balita === false ? 'false' : '',
+      mbg: b.mbg === true ? 'true' : b.mbg === false ? 'false' : '',
+      catatan: b.catatan ?? '',
+    })
+  }
+
+  function ubahKolomKunjungan(kolom, nilai) {
+    const angkaKolom = ['berat_kg', 'tinggi_cm', 'lingkar_kepala_cm', 'lingkar_lengan_atas_cm']
+    const bersih = angkaKolom.includes(kolom) ? rapikanDesimal(nilai) : nilai
+    setSuntingKunjungan((lama) => ({ ...lama, [kolom]: bersih }))
+  }
+
+  async function simpanSuntingAdmin(peristiwa) {
+    peristiwa.preventDefault()
+    if (!suntingKunjungan) return
+    setGalatSunting(null)
+    setPesan(null)
+
+    const hadir = suntingKunjungan.status_kehadiran === 'hadir'
+    if (!suntingKunjungan.tanggal_kunjungan) {
+      setGalatSunting('Tanggal kunjungan wajib diisi.')
+      return
+    }
+    if (suntingKunjungan.tanggal_kunjungan > tanggalHariIni()) {
+      setGalatSunting('Tanggal kunjungan tidak boleh melewati hari ini.')
+      return
+    }
+    if (hadir) {
+      if (!suntingKunjungan.berat_kg) {
+        setGalatSunting('Berat badan wajib diisi untuk kunjungan hadir.')
+        return
+      }
+      const salahRentang = periksaRentang({
+        berat_kg: suntingKunjungan.berat_kg,
+        tinggi_cm: suntingKunjungan.tinggi_cm,
+        lingkar_kepala_cm: suntingKunjungan.lingkar_kepala_cm,
+        lingkar_lengan_atas_cm: suntingKunjungan.lingkar_lengan_atas_cm,
+      })
+      if (salahRentang.length) {
+        setGalatSunting(`${salahRentang.map((k) => LABEL[k]).join(', ')} di luar rentang wajar.`)
+        return
+      }
+    }
+
+    setMenyimpanKunjungan(true)
+    try {
+      const muatan = {
+        tanggal_kunjungan: suntingKunjungan.tanggal_kunjungan,
+        status_kehadiran: suntingKunjungan.status_kehadiran,
+        kpsp: suntingKunjungan.kpsp || null,
+        kelas_ibu_balita: suntingKunjungan.kelas_ibu_balita === ''
+          ? null
+          : suntingKunjungan.kelas_ibu_balita === 'true',
+        mbg: suntingKunjungan.mbg === ''
+          ? null
+          : suntingKunjungan.mbg === 'true',
+        catatan: suntingKunjungan.catatan.trim() || null,
+      }
+      if (hadir) {
+        muatan.berat_kg = Number(suntingKunjungan.berat_kg)
+        muatan.tinggi_cm = suntingKunjungan.tinggi_cm === '' ? null : Number(suntingKunjungan.tinggi_cm)
+        muatan.lingkar_kepala_cm = suntingKunjungan.lingkar_kepala_cm === '' ? null : Number(suntingKunjungan.lingkar_kepala_cm)
+        muatan.lingkar_lengan_atas_cm = suntingKunjungan.lingkar_lengan_atas_cm === '' ? null : Number(suntingKunjungan.lingkar_lengan_atas_cm)
+        muatan.cara_ukur_tinggi = suntingKunjungan.cara_ukur_tinggi || null
+      }
+      await ubahKunjungan(suntingKunjungan.id, muatan)
+      const tglTeks = tanggalPendek(suntingKunjungan.tanggal_kunjungan)
+      setSuntingKunjungan(null)
+      await muat()
+      setPesan(`Catatan kunjungan tanggal ${tglTeks} berhasil diperbarui.`)
+      setelahUbah?.()
+    } catch (salah) {
+      setGalatSunting(salah.rincian ?? salah.message ?? 'Gagal menyimpan perubahan kunjungan.')
+    } finally {
+      setMenyimpanKunjungan(false)
+    }
+  }
+
   const umur = usiaBulan(balita.tanggal_lahir, tanggalHariIni())
   const denganUkur = baris.filter((b) => b.pengukuran)
   const denganPemeriksaan = baris.filter(adaPemeriksaan)
   const terakhir = denganUkur[denganUkur.length - 1]
   const ukurTerakhir = terakhir?.pengukuran ?? null
   const waliTeks = teksWali(wali, ibuKandung)
+
+  const daftarTahun = useMemo(() => {
+    const dariData = daftarTahunKunjungan(baris)
+    if (dariData.length) return dariData
+    return [tanggalHariIni().slice(0, 4)]
+  }, [baris])
+
+  const tahunTerpilih = daftarTahun.includes(tahunPdf) ? tahunPdf : daftarTahun[0]
+
+  async function unduhRekapTahunan() {
+    if (!baris.length || mengunduhPdf) return
+    setGalat(null)
+    setMengunduhPdf(true)
+    try {
+      const { unduhPdfRekapTahunan } = await muatPdfRekap()
+      await unduhPdfRekapTahunan({
+        mode: 'kader',
+        tahun: tahunTerpilih,
+        balita,
+        posyandu,
+        wali,
+        ibuKandung,
+        kunjungan: baris,
+        dicetakOleh: sesi?.pengguna?.nama_lengkap ?? null,
+      })
+    } catch {
+      setGalat('Gagal membuat berkas PDF rekap tahunan. Coba ulangi beberapa saat lagi.')
+    } finally {
+      setMengunduhPdf(false)
+    }
+  }
 
   return (
     <Layar>
@@ -462,6 +603,12 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
           <span>{galat}</span>
         </div>
       )}
+      {pesan && (
+        <div className="mb-3 flex items-start gap-2 rounded-kecil border px-3 py-3 text-isi font-semibold leading-snug border-hijau-100 bg-hijau-100 text-hijau-800" role="status">
+          <Ikon nama="cek" ukuran={19} />
+          <span>{pesan}</span>
+        </div>
+      )}
 
       <BarisPetak jumlah={3} label="Ringkasan balita">
         <Petak ikon="kunjungan" warna="biru" nilai={baris.length} label="Total kunjungan" />
@@ -516,12 +663,31 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
           )}
 
           <div className="kartu">
-            <div className="kartu-judul">
+            <div className="kartu-judul flex-wrap gap-2">
               <h2>Riwayat pengukuran</h2>
-              <button type="button" className="sekunder" onClick={() => window.print()}>
-                <Ikon nama="unduh" ukuran={17} />
-                Cetak
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Pilih tahun rekap PDF"
+                  value={tahunTerpilih}
+                  onChange={(e) => setTahunPdf(e.target.value)}
+                  disabled={mengunduhPdf}
+                  className="w-auto min-w-[5.25rem] flex-none py-2 pr-7 pl-2.5 text-padat font-semibold text-biru-950"
+                >
+                  {daftarTahun.map((th) => (
+                    <option key={th} value={th}>
+                      {th}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={unduhRekapTahunan}
+                  disabled={mengunduhPdf}
+                >
+                  <Ikon nama="unduh" ukuran={17} />
+                  <span>{mengunduhPdf ? 'Menyiapkan PDF…' : `Unduh Rekap ${tahunTerpilih} (PDF)`}</span>
+                </button>
+              </div>
             </div>
             <div className="tabel-bungkus">
               <table className="tabel">
@@ -558,7 +724,16 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
                         )}
                       </td>
                       <td className="sel-aksi">
-                        {b.pengukuran && !b.divalidasi_oleh && (
+                        {admin ? (
+                          <button
+                            type="button"
+                            className="sekunder"
+                            onClick={() => bukaSuntingAdmin(b)}
+                            aria-label={`Ubah kunjungan ${tanggalPendek(b.tanggal_kunjungan)}`}
+                          >
+                            Ubah
+                          </button>
+                        ) : b.pengukuran && !b.divalidasi_oleh && !nakes ? (
                           <button
                             type="button"
                             className="sekunder"
@@ -567,7 +742,7 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
                           >
                             Ubah
                           </button>
-                        )}
+                        ) : null}
                       </td>
                     </tr>
                   ))}
@@ -709,8 +884,275 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
         </form>
       )}
 
+      {suntingKunjungan && (
+        <Modal
+          judul="Edit Catatan Kunjungan"
+          subjudul={`${balita.nama_lengkap} · ${tanggalPendek(suntingKunjungan.tanggal_kunjungan)}`}
+          onTutup={() => {
+            if (!menyimpanKunjungan) setSuntingKunjungan(null)
+          }}
+        >
+          <form onSubmit={simpanSuntingAdmin} className="flex flex-col gap-5 overflow-y-auto p-4">
+            {galatSunting && (
+              <div className="flex items-start gap-2 rounded-kecil border border-merah-100 bg-merah-100 px-3 py-2.5 text-padat font-semibold text-merah-800" role="alert">
+                <Ikon nama="peringatan" ukuran={18} />
+                <span>{galatSunting}</span>
+              </div>
+            )}
+
+            {suntingKunjungan.divalidasi_oleh && (
+              <div className="flex items-start gap-2 rounded-kecil border border-biru-100 bg-biru-50 px-3 py-2.5 text-padat text-biru-950">
+                <Ikon nama="info" ukuran={17} className="mt-0.5 shrink-0 text-biru-700" />
+                <span>
+                  Kunjungan ini sudah divalidasi. Status gizi WHO (BB/U, TB/U, BB/TB) akan dihitung ulang otomatis setelah perubahan disimpan.
+                </span>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3">
+              <div className="border-b border-garis pb-1.5 text-2xs font-bold uppercase tracking-[0.075em] text-aksen-biru-ink">
+                Waktu &amp; Kehadiran
+              </div>
+              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(190px,1fr))]">
+                <div className="bidang">
+                  <label htmlFor="ek-tanggal">
+                    <span>Tanggal kunjungan</span>
+                    <span className="wajib" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="ek-tanggal"
+                    name="tanggal_kunjungan"
+                    type="date"
+                    min={balita.tanggal_lahir ? String(balita.tanggal_lahir).slice(0, 10) : undefined}
+                    max={tanggalHariIni()}
+                    value={suntingKunjungan.tanggal_kunjungan}
+                    onChange={(e) => ubahKolomKunjungan('tanggal_kunjungan', e.target.value)}
+                    disabled={menyimpanKunjungan}
+                    required
+                  />
+                  {balita.tanggal_lahir && suntingKunjungan.tanggal_kunjungan && (
+                    <p className="petunjuk mt-1">
+                      Usia saat kunjungan:{' '}
+                      <strong>
+                        {usiaBulan(balita.tanggal_lahir, suntingKunjungan.tanggal_kunjungan) >= 0
+                          ? `${usiaBulan(balita.tanggal_lahir, suntingKunjungan.tanggal_kunjungan)} bulan`
+                          : 'Tanggal tidak sah'}
+                      </strong>
+                    </p>
+                  )}
+                </div>
+
+                <div className="bidang">
+                  <label htmlFor="ek-status">
+                    <span>Status kehadiran</span>
+                    <span className="wajib" aria-hidden="true">*</span>
+                  </label>
+                  <select
+                    id="ek-status"
+                    value={suntingKunjungan.status_kehadiran}
+                    onChange={(e) => ubahKolomKunjungan('status_kehadiran', e.target.value)}
+                    disabled={menyimpanKunjungan}
+                  >
+                    <option value="hadir">Hadir</option>
+                    <option value="tidak_hadir">Tidak hadir</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {suntingKunjungan.status_kehadiran === 'hadir' && (
+              <div className="flex flex-col gap-3">
+                <div className="border-b border-garis pb-1.5 text-2xs font-bold uppercase tracking-[0.075em] text-aksen-biru-ink">
+                  Hasil Pengukuran
+                </div>
+                <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]">
+                  <div className="bidang">
+                    <label htmlFor="ek-berat">
+                      <span>Berat badan (kg)</span>
+                      <span className="wajib" aria-hidden="true">*</span>
+                    </label>
+                    <div className="wadah-satuan">
+                      <input
+                        id="ek-berat"
+                        name="berat_kg"
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        placeholder="cth. 9.45"
+                        value={suntingKunjungan.berat_kg}
+                        onChange={(e) => ubahKolomKunjungan('berat_kg', e.target.value)}
+                        disabled={menyimpanKunjungan}
+                        required
+                      />
+                      <span className="satuan">kg</span>
+                    </div>
+                  </div>
+
+                  <div className="bidang">
+                    <label htmlFor="ek-tinggi">Tinggi / Panjang (cm)</label>
+                    <div className="wadah-satuan">
+                      <input
+                        id="ek-tinggi"
+                        name="tinggi_cm"
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        placeholder="cth. 75.0"
+                        value={suntingKunjungan.tinggi_cm}
+                        onChange={(e) => ubahKolomKunjungan('tinggi_cm', e.target.value)}
+                        disabled={menyimpanKunjungan}
+                      />
+                      <span className="satuan">cm</span>
+                    </div>
+                  </div>
+
+                  <div className="bidang">
+                    <label htmlFor="ek-cara-ukur">Cara ukur tinggi</label>
+                    <select
+                      id="ek-cara-ukur"
+                      value={suntingKunjungan.cara_ukur_tinggi}
+                      onChange={(e) => ubahKolomKunjungan('cara_ukur_tinggi', e.target.value)}
+                      disabled={menyimpanKunjungan}
+                    >
+                      <option value="terlentang">Telentang (PB)</option>
+                      <option value="berdiri">Berdiri (TB)</option>
+                    </select>
+                  </div>
+
+                  <div className="bidang">
+                    <label htmlFor="ek-lila">LiLA (cm)</label>
+                    <div className="wadah-satuan">
+                      <input
+                        id="ek-lila"
+                        name="lingkar_lengan_atas_cm"
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        placeholder="cth. 14.5"
+                        value={suntingKunjungan.lingkar_lengan_atas_cm}
+                        onChange={(e) => ubahKolomKunjungan('lingkar_lengan_atas_cm', e.target.value)}
+                        disabled={menyimpanKunjungan}
+                      />
+                      <span className="satuan">cm</span>
+                    </div>
+                  </div>
+
+                  <div className="bidang">
+                    <label htmlFor="ek-kepala">Lingkar kepala (cm)</label>
+                    <div className="wadah-satuan">
+                      <input
+                        id="ek-kepala"
+                        name="lingkar_kepala_cm"
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        placeholder="cth. 45.0"
+                        value={suntingKunjungan.lingkar_kepala_cm}
+                        onChange={(e) => ubahKolomKunjungan('lingkar_kepala_cm', e.target.value)}
+                        disabled={menyimpanKunjungan}
+                      />
+                      <span className="satuan">cm</span>
+                    </div>
+                  </div>
+                </div>
+                <p className="m-0 text-2xs text-teks-samar">
+                  Rentang wajar: berat {RENTANG.berat_kg[0]}–{RENTANG.berat_kg[1]} kg, tinggi{' '}
+                  {RENTANG.tinggi_cm[0]}–{RENTANG.tinggi_cm[1]} cm, lingkar kepala{' '}
+                  {RENTANG.lingkar_kepala_cm[0]}–{RENTANG.lingkar_kepala_cm[1]} cm, LiLA{' '}
+                  {RENTANG.lingkar_lengan_atas_cm[0]}–{RENTANG.lingkar_lengan_atas_cm[1]} cm.
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3">
+              <div className="border-b border-garis pb-1.5 text-2xs font-bold uppercase tracking-[0.075em] text-aksen-biru-ink">
+                Pemeriksaan &amp; Program
+              </div>
+              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]">
+                <div className="bidang">
+                  <label htmlFor="ek-kpsp">KPSP</label>
+                  <select
+                    id="ek-kpsp"
+                    value={suntingKunjungan.kpsp}
+                    onChange={(e) => ubahKolomKunjungan('kpsp', e.target.value)}
+                    disabled={menyimpanKunjungan}
+                  >
+                    <option value="">Belum diperiksa</option>
+                    <option value="sesuai">Sesuai</option>
+                    <option value="meragukan">Meragukan</option>
+                    <option value="penyimpangan">Penyimpangan</option>
+                  </select>
+                </div>
+
+                <div className="bidang">
+                  <label htmlFor="ek-kelas-ibu">Kelas Ibu Balita</label>
+                  <select
+                    id="ek-kelas-ibu"
+                    value={suntingKunjungan.kelas_ibu_balita}
+                    onChange={(e) => ubahKolomKunjungan('kelas_ibu_balita', e.target.value)}
+                    disabled={menyimpanKunjungan}
+                  >
+                    <option value="">Belum dicatat</option>
+                    <option value="true">Ya</option>
+                    <option value="false">Tidak</option>
+                  </select>
+                </div>
+
+                <div className="bidang">
+                  <label htmlFor="ek-mbg">MBG</label>
+                  <select
+                    id="ek-mbg"
+                    value={suntingKunjungan.mbg}
+                    onChange={(e) => ubahKolomKunjungan('mbg', e.target.value)}
+                    disabled={menyimpanKunjungan}
+                  >
+                    <option value="">Belum dicatat</option>
+                    <option value="true">Ya</option>
+                    <option value="false">Tidak</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="bidang">
+                <label htmlFor="ek-catatan">Catatan kunjungan (opsional)</label>
+                <input
+                  id="ek-catatan"
+                  name="catatan"
+                  type="text"
+                  maxLength={500}
+                  autoComplete="off"
+                  placeholder="Catatan tambahan kader atau admin"
+                  value={suntingKunjungan.catatan}
+                  onChange={(e) => ubahKolomKunjungan('catatan', e.target.value)}
+                  disabled={menyimpanKunjungan}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-garis pt-4 max-dialog:flex-col-reverse max-dialog:[&>button]:w-full">
+              <button
+                type="button"
+                className="sekunder"
+                onClick={() => setSuntingKunjungan(null)}
+                disabled={menyimpanKunjungan}
+              >
+                Batal
+              </button>
+              <button type="submit" disabled={menyimpanKunjungan}>
+                <Ikon nama="simpan" ukuran={18} />
+                <span>{menyimpanKunjungan ? 'Menyimpan…' : 'Simpan perubahan'}</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       <p className="text-padat text-teks-samar">
-        Status gizi dihitung server. Setelah divalidasi petugas, pengukuran tidak bisa diubah.
+        {nakes
+          ? 'Status gizi dihitung server saat kunjungan divalidasi di menu Validasi.'
+          : admin
+            ? 'Admin desa dapat menyunting catatan kunjungan dan pengukuran kapan saja; status gizi dihitung ulang otomatis untuk kunjungan tervalidasi.'
+            : 'Status gizi dihitung server. Setelah divalidasi petugas, pengukuran tidak bisa diubah.'}
       </p>
     </Layar>
   )

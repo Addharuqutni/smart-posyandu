@@ -80,6 +80,7 @@ Bila ada `403` berupa HTML interstitial/kaptcha, itu berada **di luar aplikasi i
 | PATCH | `/balita/:id` | Sesi | `admin_desa` |
 | DELETE | `/balita/:id` | Sesi | `admin_desa` |
 | GET | `/kunjungan` | Sesi | semua |
+| PATCH | `/kunjungan/:id` | Sesi | `admin_desa` |
 | GET | `/validasi` | Sesi | `nakes`, `admin_desa` |
 | POST | `/kunjungan/:id/validasi` | Sesi | `nakes` |
 | POST | `/validasi/semua` | Sesi | `nakes`, `admin_desa` |
@@ -92,6 +93,8 @@ Bila ada `403` berupa HTML interstitial/kaptcha, itu berada **di luar aplikasi i
 | GET | `/sesi` | Sesi | `admin_desa` |
 | DELETE | `/sesi/:id` | Sesi | `admin_desa` |
 | GET | `/rekap` | Sesi | `nakes`, `admin_desa` |
+| GET | `/rekap/ekspor-tahunan.xlsx` | Sesi | `admin_desa` |
+| GET | `/ekspor.xlsx` | Sesi | `admin_desa` |
 | GET | `/ekspor.csv` | Sesi | `admin_desa` |
 | GET | `/kualitas` | Sesi | `admin_desa` |
 | GET | `/cadangan` | Sesi | `admin_desa` |
@@ -109,6 +112,8 @@ Bila ada `403` berupa HTML interstitial/kaptcha, itu berada **di luar aplikasi i
 | PATCH | `/konten-publik/:id` | Sesi | `kader` (milik sendiri), `admin_desa` |
 | DELETE | `/konten-publik/:id` | Sesi | `kader` (milik sendiri), `admin_desa` |
 | GET | `/posyandu/publik` | Publik | — |
+| GET | `/panduan` | Publik | — |
+| GET | `/panduan/:kode` | Publik | — |
 | GET | `/posyandu/semua` | Sesi | `admin_desa` |
 | GET | `/posyandu/:id` | Sesi | semua |
 | POST | `/posyandu` | Sesi | `admin_desa` |
@@ -399,6 +404,30 @@ Sesi. Pemakai biasa hanya akunnya sendiri; `admin_desa` boleh mengubah akun lain
 
 - Sukses `200`: `{ bulan, posyandu: { id, nama }, jumlah_kunjungan, jumlah_balita_tercatat, balita_terdaftar, balita_tidak_berkunjung, sebaran_status_gizi: { gizi_baik, gizi_kurang, gizi_buruk, gizi_buruk_berat, belum_dinilai }, sebaran_bb_u: { normal, kurang, sangat_kurang, risiko_lebih, belum_dinilai }, sebaran_tb_u: { normal, pendek, sangat_pendek, belum_dinilai }, sebaran_bb_tb: { gizi_baik, gizi_kurang, gizi_buruk, gizi_lebih, risiko_gizi_lebih, obesitas, outlier, belum_dinilai }, jumlah_acuan_tidak_tersedia, rata_persen_median }`. Bila pemakai terikat Posyandu, angkanya dibatasi ke Posyandu itu; akun tanpa ikatan melihat seluruh desa.
   - `sebaran_status_gizi` sengaja tetap 5 kunci: `belum_dinilai` adalah **semua** baris tanpa `status_gizi`, termasuk yang punya alasan. `jumlah_acuan_tidak_tersedia` adalah subset dari `belum_dinilai` (baris dengan `sumber_status = 'acuan_tidak_tersedia'`), **bukan status gizi** dan tidak boleh dijumlahkan lagi ke total. Klien lama yang jumlah `Object.values(sebaran_status_gizi)` tetap mendapat angka yang sama.
+- Galat: `422 format_bulan_salah`.
+
+#### `GET /rekap/ekspor-tahunan.xlsx`
+
+`admin_desa`.
+
+| Query | Tipe | Wajib |
+| --- | --- | --- |
+| `tahun` | string | ya, `YYYY` |
+| `nik` | `0` \| `1` | tidak; bawaan `1` (NIK disertakan dalam format teks `@`, matikan dengan `nik=0`) |
+
+- Sukses `200`: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="rekap-tahunan-posyandu-<tahun>.xlsx"`. Berisi 14 lembar: `Rekap Tahunan` (ringkasan indikator tahunan, tabel 12 bulan Jan–Des, sebaran BB/U, TB/U, BB/TB), `Rekap Per Anak` (1 baris unik per anak sepanjang tahun tanpa duplikasi), serta 12 lembar bulanan `Januari`–`Desember` (28 kolom e-PPGBM yang sudah dideduplikasi per anak per bulan, NIK format teks `@`). Setiap ekspor tercatat di `log_audit`.
+- Galat: `422 format_tahun_salah`.
+
+#### `GET /ekspor.xlsx`
+
+`admin_desa`.
+
+| Query | Tipe | Wajib |
+| --- | --- | --- |
+| `bulan` | string | ya, `YYYY-MM` |
+| `nik` | `0` \| `1` | tidak; bawaan `1` (NIK disertakan dalam format teks `@`, matikan dengan `nik=0`) |
+
+- Sukses `200`: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="rekap-posyandu-<bulan>.xlsx"`. Berisi 2 lembar: `Rekap Bulanan` (28 kolom e-PPGBM berformat rapi dengan header beku, auto-filter, lebar kolom otomatis, dan sel NIK bertipe teks `@`) serta `Ringkasan` (indikator bulanan dan sebaran BB/U, TB/U, BB/TB). Setiap ekspor tercatat di `log_audit`.
 - Galat: `422 format_bulan_salah`.
 
 #### `GET /ekspor.csv`

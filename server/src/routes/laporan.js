@@ -1,13 +1,15 @@
-// Rekap bulanan, ekspor CSV, dan penanda kualitas data (F-18, F-19, F-20).
+// Rekap bulanan, ekspor Excel (.xlsx) & CSV, dan penanda kualitas data (F-18, F-19, F-20).
 
 const express = require('express')
 const { satu, banyak, kueri } = require('../db/pool')
 const { butuhPeran } = require('../middleware/auth')
 const { dekripsi } = require('../domain/rahasia')
 const {
-  LABEL_BB_U, LABEL_TB_U, LABEL_BB_TB, labelYaTidak, labelKpsp,
-  pecahRtRw, teksUsia,
-} = require('../domain/eppgbm')
+  KEPALA_EKSPOR,
+  nilaiBarisEkspor,
+  buatWorkbookRekapBulanan,
+  buatWorkbookRekapTahunan,
+} = require('../domain/ekspor-excel')
 
 const router = express.Router()
 const Admin = butuhPeran('admin_desa')
@@ -20,71 +22,25 @@ function rentangBulan(bulan) {
   return [awal, akhir]
 }
 
+function rentangTahun(tahun) {
+  const t = Number(tahun)
+  return [new Date(Date.UTC(t, 0, 1)), new Date(Date.UTC(t + 1, 0, 1))]
+}
+
 function sel(nilai) {
   if (nilai === null || nilai === undefined) return ''
   const teks = String(nilai)
   return /[",\n\r]/.test(teks) ? `"${teks.replaceAll('"', '""')}"` : teks
 }
 
-/** Kolom sama dengan berkas e-PPGBM KETENGER (28 kolom). */
-const KEPALA_EKSPOR = [
-  'No', 'NIK', 'Nama', 'JK', 'Tgl Lahir', 'BB Lahir', 'TB Lahir', 'Nama Ortu',
-  'Desa/Kel', 'Posyandu', 'RT', 'RW', 'Usia Saat Ukur', 'Tanggal Pengukuran',
-  'Berat', 'Tinggi', 'Cara Ukur', 'LiLA', 'BB/U', 'ZS BB/U', 'TB/U', 'ZS TB/U',
-  'BB/TB', 'ZS BB/TB', 'Naik Berat Badan', 'KPSP', 'Kelas Ibu Balita', 'MBG',
-]
-
-function angkaAtauKosong(nilai) {
-  return nilai === null || nilai === undefined ? '' : nilai
-}
-
-/** Satu baris ekspor; NIK hanya ikut bila admin memintanya eksplisit. */
+/** Satu baris ekspor CSV (28 kolom e-PPGBM). */
 function barisEkspor(b, nomor, denganNik) {
-  const rtRw = pecahRtRw(b.rt_rw)
-  const usia = teksUsia(
-    String(b.tanggal_lahir).slice(0, 10),
-    String(b.tanggal_kunjungan).slice(0, 10),
-  )
-  return [
-    nomor,
-    denganNik ? String(b.nik ?? '') : '',
-    b.nama_lengkap,
-    b.jenis_kelamin === 'laki-laki' ? 'L' : 'P',
-    String(b.tanggal_lahir).slice(0, 10),
-    angkaAtauKosong(b.berat_lahir_kg),
-    angkaAtauKosong(b.panjang_lahir_cm),
-    b.nama_ortu ?? '',
-    b.desa ?? '',
-    b.posyandu ?? '',
-    rtRw.rt,
-    rtRw.rw,
-    usia,
-    String(b.tanggal_kunjungan).slice(0, 10),
-    angkaAtauKosong(b.berat_kg),
-    angkaAtauKosong(b.tinggi_cm),
-    b.cara_ukur_tinggi === 'berdiri' ? 'Berdiri'
-      : b.cara_ukur_tinggi === 'terlentang' ? 'Terlentang' : '',
-    angkaAtauKosong(b.lingkar_lengan_atas_cm),
-    LABEL_BB_U[b.status_bb_u] ?? '',
-    angkaAtauKosong(b.z_berat_umur),
-    LABEL_TB_U[b.status_tb_u] ?? '',
-    angkaAtauKosong(b.z_tinggi_umur),
-    LABEL_BB_TB[b.status_bb_tb] ?? '',
-    angkaAtauKosong(b.z_berat_tinggi),
-    b.naik_berat_badan ?? '',
-    labelKpsp(b.kpsp),
-    labelYaTidak(b.kelas_ibu_balita),
-    labelYaTidak(b.mbg),
-  ].map(sel).join(',')
+  return nilaiBarisEkspor(b, nomor, denganNik).map(sel).join(',')
 }
 
-router.get('/rekap', NakesAtauAdmin, async (minta, balas) => {
-  const bulan = minta.query.bulan
-  if (!/^\d{4}-\d{2}$/.test(bulan || '')) {
-    return balas.status(422).json({ detail: 'format_bulan_salah' })
-  }
+/** Hitung agregasi rekap bulanan (dipakai bersama GET /rekap dan sheet Ringkasan Excel). */
+async function ambilRingkasanBulan(bulan, pengguna) {
   const [awal, akhir] = rentangBulan(bulan)
-  const pengguna = minta.pengguna
   const nilai = [awal, akhir]
   // Balita yang sudah dihapus tidak boleh ikut terhitung: kunjungannya
   // dihapus lunak juga, tapi baris lama dari jalur sinkron bisa tertinggal.
@@ -185,7 +141,7 @@ router.get('/rekap', NakesAtauAdmin, async (minta, balas) => {
 
   const posyandu = posyanduRow ?? { id: null, nama: null }
 
-  balas.json({
+  return {
     bulan,
     posyandu,
     jumlah_kunjungan: jumlah?.n ?? 0,
@@ -201,18 +157,13 @@ router.get('/rekap', NakesAtauAdmin, async (minta, balas) => {
     // Subset of `belum_dinilai`, not a nutrition status. See VALIDASI-KLINIS.md.
     jumlah_acuan_tidak_tersedia: jumlahAcuanTidakTersedia,
     rata_persen_median: rata?.rata != null ? Number(rata.rata.toFixed(2)) : null,
-  })
-})
-
-router.get('/ekspor.csv', Admin, async (minta, balas) => {
-  const bulan = minta.query.bulan
-  if (!/^\d{4}-\d{2}$/.test(bulan || '')) {
-    return balas.status(422).json({ detail: 'format_bulan_salah' })
   }
-  const denganNik = minta.query.nik === '1'
-  const [awal, akhir] = rentangBulan(bulan)
-  const baris = await banyak(
-    `SELECT k.tanggal_kunjungan, k.kpsp, k.kelas_ibu_balita, k.mbg,
+}
+
+/** Ambil seluruh baris pengukuran dalam satu bulan/rentang tanggal untuk ekspor. */
+function ambilBarisEkspor(awal, akhir) {
+  return banyak(
+    `SELECT b.id AS balita_id, k.tanggal_kunjungan, k.kpsp, k.kelas_ibu_balita, k.mbg,
             b.nama_lengkap, b.nik, b.jenis_kelamin, b.tanggal_lahir,
             b.berat_lahir_kg, b.panjang_lahir_cm,
             ps.nama AS posyandu, ps.desa,
@@ -238,18 +189,196 @@ router.get('/ekspor.csv', Admin, async (minta, balas) => {
      ORDER BY ps.nama, b.nama_lengkap, k.tanggal_kunjungan`,
     [awal, akhir],
   )
+}
 
-  // Ekspor selalu tercatat (AGENTS Bagian 6). Permintaan NIK ikut dicatat
-  // supaya data pribadi yang keluar bisa ditelusuri.
-  const cap = new Date()
+/** Hitung ringkasan tahunan (total, per bulan Jan–Des, dan sebaran BB/U, TB/U, BB/TB). */
+async function ambilRingkasanTahun(tahun) {
+  const [awal, akhir] = rentangTahun(tahun)
+  const nilai = [awal, akhir]
+  const syarat = `k.tanggal_kunjungan >= $1 AND k.tanggal_kunjungan < $2
+    AND k.dihapus_pada IS NULL
+    AND EXISTS (SELECT 1 FROM balita b WHERE b.id = k.balita_id AND b.dihapus_pada IS NULL)`
+
+  const [jumlah, balita, terdaftar, bbu, tbu, bbtb, perBulan] = await Promise.all([
+    satu(`SELECT COUNT(*)::int AS n FROM kunjungan k WHERE ${syarat}`, nilai),
+    satu(`SELECT COUNT(DISTINCT k.balita_id)::int AS n FROM kunjungan k WHERE ${syarat}`, nilai),
+    satu(`SELECT COUNT(*)::int AS n FROM balita b WHERE b.dihapus_pada IS NULL AND b.aktif = TRUE`),
+    banyak(
+      `SELECT COALESCE(p.status_bb_u, 'belum_dinilai') AS kode, COUNT(*)::int AS n
+       FROM pengukuran p JOIN kunjungan k ON k.id = p.kunjungan_id
+       WHERE ${syarat} AND p.dihapus_pada IS NULL GROUP BY 1`,
+      nilai,
+    ),
+    banyak(
+      `SELECT COALESCE(p.status_tb_u, 'belum_dinilai') AS kode, COUNT(*)::int AS n
+       FROM pengukuran p JOIN kunjungan k ON k.id = p.kunjungan_id
+       WHERE ${syarat} AND p.dihapus_pada IS NULL GROUP BY 1`,
+      nilai,
+    ),
+    banyak(
+      `SELECT COALESCE(p.status_bb_tb, 'belum_dinilai') AS kode, COUNT(*)::int AS n
+       FROM pengukuran p JOIN kunjungan k ON k.id = p.kunjungan_id
+       WHERE ${syarat} AND p.dihapus_pada IS NULL GROUP BY 1`,
+      nilai,
+    ),
+    banyak(
+      `SELECT EXTRACT(MONTH FROM k.tanggal_kunjungan)::int AS bulan,
+              COUNT(DISTINCT k.id)::int AS jumlah_kunjungan,
+              COUNT(DISTINCT k.balita_id)::int AS jumlah_balita,
+              COUNT(p.id)::int AS jumlah_pengukuran,
+              COUNT(*) FILTER (WHERE p.status_bb_u = 'normal')::int AS bb_u_normal,
+              COUNT(*) FILTER (WHERE p.status_bb_u IN ('kurang', 'sangat_kurang'))::int AS bb_u_kurang
+       FROM kunjungan k
+       LEFT JOIN pengukuran p ON p.kunjungan_id = k.id AND p.dihapus_pada IS NULL
+       WHERE ${syarat}
+       GROUP BY 1
+       ORDER BY 1`,
+      nilai,
+    ),
+  ])
+
+  const kosongkan = (kunci) => Object.fromEntries(kunci.map((k) => [k, 0]))
+  const sebaranBBU = kosongkan(['normal', 'kurang', 'sangat_kurang', 'risiko_lebih', 'belum_dinilai'])
+  const sebaranTBU = kosongkan(['normal', 'pendek', 'sangat_pendek', 'belum_dinilai'])
+  const sebaranBBTB = kosongkan([
+    'gizi_baik', 'gizi_kurang', 'gizi_buruk', 'gizi_lebih',
+    'risiko_gizi_lebih', 'obesitas', 'outlier', 'belum_dinilai',
+  ])
+  for (const [tabel, daftar] of [[sebaranBBU, bbu], [sebaranTBU, tbu], [sebaranBBTB, bbtb]]) {
+    for (const b of daftar) {
+      if (tabel[b.kode] !== undefined) tabel[b.kode] = b.n
+      else tabel.belum_dinilai += b.n
+    }
+  }
+
+  return {
+    tahun: String(tahun),
+    posyandu: { id: null, nama: null },
+    jumlah_kunjungan: jumlah?.n ?? 0,
+    jumlah_balita_tercatat: balita?.n ?? 0,
+    balita_terdaftar: terdaftar?.n ?? 0,
+    per_bulan: perBulan,
+    sebaran_bb_u: sebaranBBU,
+    sebaran_tb_u: sebaranTBU,
+    sebaran_bb_tb: sebaranBBTB,
+  }
+}
+
+async function catatAuditEkspor(minta, rincian) {
   await kueri(
     `INSERT INTO log_audit
        (id, pengguna_id, id_perangkat, nama_tabel, id_baris, aksi,
         nilai_lama, nilai_baru, alamat_ip, terjadi_pada, diterima_pada)
      VALUES (gen_random_uuid(), $1, 'server', 'ekspor', gen_random_uuid(), 'buat',
              NULL, $2, $3, now(), now())`,
-    [minta.pengguna.id, JSON.stringify({ bulan, baris: baris.length, termasuk_nik: denganNik }), minta.ip ?? null],
+    [
+      minta.pengguna.id,
+      JSON.stringify(rincian),
+      minta.ip ?? null,
+    ],
   )
+}
+
+router.get('/rekap', NakesAtauAdmin, async (minta, balas) => {
+  const bulan = minta.query.bulan
+  if (!/^\d{4}-\d{2}$/.test(bulan || '')) {
+    return balas.status(422).json({ detail: 'format_bulan_salah' })
+  }
+  const ringkasan = await ambilRingkasanBulan(bulan, minta.pengguna)
+  balas.json(ringkasan)
+})
+
+router.get('/rekap/ekspor-tahunan.xlsx', Admin, async (minta, balas) => {
+  const tahun = String(minta.query.tahun || '')
+  if (!/^\d{4}$/.test(tahun)) {
+    return balas.status(422).json({ detail: 'format_tahun_salah' })
+  }
+  const denganNik = minta.query.nik !== '0'
+  const [awal, akhir] = rentangTahun(tahun)
+  const [baris, ringkasan] = await Promise.all([
+    ambilBarisEkspor(awal, akhir),
+    ambilRingkasanTahun(tahun),
+  ])
+
+  const cap = new Date()
+  await catatAuditEkspor(minta, {
+    tahun,
+    baris: baris.length,
+    termasuk_nik: denganNik,
+    format: 'xlsx_tahunan',
+  })
+
+  const dataTerdekripsi = baris.map((b) => ({
+    ...b,
+    nik: denganNik ? dekripsi(b.nik) : null,
+  }))
+  const buf = await buatWorkbookRekapTahunan({
+    tahun,
+    pengekspor: minta.pengguna.nama_lengkap,
+    waktuEkspor: cap,
+    baris: dataTerdekripsi,
+    ringkasan,
+    denganNik,
+  })
+  const namaBerkas = `rekap-tahunan-posyandu-${tahun}.xlsx`
+  balas.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  balas.setHeader('Content-Disposition', `attachment; filename="${namaBerkas}"`)
+  balas.send(buf)
+})
+
+router.get('/ekspor.xlsx', Admin, async (minta, balas) => {
+  const bulan = minta.query.bulan
+  if (!/^\d{4}-\d{2}$/.test(bulan || '')) {
+    return balas.status(422).json({ detail: 'format_bulan_salah' })
+  }
+  // Admin desa membawa NIK secara bawaan pada ekspor Excel (dapat dimatikan dengan ?nik=0).
+  const denganNik = minta.query.nik !== '0'
+  const [awal, akhir] = rentangBulan(bulan)
+  const [baris, ringkasan] = await Promise.all([
+    ambilBarisEkspor(awal, akhir),
+    ambilRingkasanBulan(bulan, minta.pengguna),
+  ])
+
+  const cap = new Date()
+  await catatAuditEkspor(minta, { bulan, baris: baris.length, termasuk_nik: denganNik, format: 'xlsx' })
+
+  const dataTerdekripsi = baris.map((b) => ({
+    ...b,
+    nik: denganNik ? dekripsi(b.nik) : null,
+  }))
+  const buf = await buatWorkbookRekapBulanan({
+    bulan,
+    pengekspor: minta.pengguna.nama_lengkap,
+    waktuEkspor: cap,
+    baris: dataTerdekripsi,
+    ringkasan,
+    denganNik,
+  })
+  const namaBerkas = `rekap-posyandu-${bulan}.xlsx`
+  balas.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  balas.setHeader('Content-Disposition', `attachment; filename="${namaBerkas}"`)
+  balas.send(buf)
+})
+
+router.get('/ekspor.csv', Admin, async (minta, balas) => {
+  const bulan = minta.query.bulan
+  if (!/^\d{4}-\d{2}$/.test(bulan || '')) {
+    return balas.status(422).json({ detail: 'format_bulan_salah' })
+  }
+  const denganNik = minta.query.nik === '1'
+  const [awal, akhir] = rentangBulan(bulan)
+  const baris = await ambilBarisEkspor(awal, akhir)
+
+  // Ekspor selalu tercatat (AGENTS Bagian 6). Permintaan NIK ikut dicatat
+  // supaya data pribadi yang keluar bisa ditelusuri.
+  const cap = new Date()
+  await catatAuditEkspor(minta, { bulan, baris: baris.length, termasuk_nik: denganNik, format: 'csv' })
 
   const isi = baris.map((b, i) => {
     const salinan = { ...b }
@@ -260,7 +389,7 @@ router.get('/ekspor.csv', Admin, async (minta, balas) => {
   balas.setHeader('Content-Type', 'text/csv; charset=utf-8')
   balas.setHeader('Content-Disposition', `attachment; filename="${namaBerkas}"`)
   balas.send(
-    `# diekspor oleh ${minta.pengguna.nama_lengkap} pada ${cap.toISOString()}` +
+    `\uFEFF# diekspor oleh ${minta.pengguna.nama_lengkap} pada ${cap.toISOString()}` +
       `${denganNik ? ' (termasuk NIK)' : ''}\n` +
       KEPALA_EKSPOR.join(',') + '\n' + isi.join('\n'),
   )

@@ -79,8 +79,9 @@ function pesanImpor(salah) {
   return salah?.rincian ?? 'Impor gagal. Periksa format berkas lalu coba lagi.'
 }
 
-/** Kelola data balita terdaftar: daftar, tambah, sunting, nonaktifkan (F-04). */
+/** Kelola data balita terdaftar (Admin) atau pantau perkembangan balita (Nakes). */
 export default function KelolaBalita({ sesi, saatRiwayat }) {
+  const admin = sesi?.pengguna?.peran === 'admin_desa'
   const [daftar, setDaftar] = useState([])
   const [cari, setCari] = useState('')
   const [isi, setIsi] = useState(KOSONG)
@@ -435,7 +436,11 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
       <div className="kepala-layar mb-4 flex items-start justify-between gap-4">
         <div>
           <h1>Data balita</h1>
-          <p className="mt-1 mb-0 text-isi text-teks-redup">Daftar, sunting, dan hapus balita terdaftar di Posyandu ini.</p>
+          <p className="mt-1 mb-0 text-isi text-teks-redup">
+            {admin
+              ? 'Daftar, sunting, dan hapus balita terdaftar di Posyandu ini.'
+              : 'Pantau perkembangan balita seluruh Posyandu dan unduh rekap tahunan dalam format PDF.'}
+          </p>
         </div>
         <button type="button" className="sekunder" onClick={() => muat()}>
           <Ikon nama="sinkron" ukuran={18} />
@@ -456,6 +461,8 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
         </div>
       )}
 
+      {admin && (
+        <>
       <form className="kartu" onSubmit={tambah}>
         <div className="kepala-akun mb-5 flex items-center gap-3 max-sempit:mb-4">
           <span className="grid size-[42px] shrink-0 place-items-center rounded-kecil border border-biru-100 bg-biru-50 text-biru-700 max-sempit:size-[38px]">
@@ -545,7 +552,7 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
 
           <div className="bidang flex flex-col">
             <label htmlFor="b-bb-lahir">
-              <span>Berat lahir (kg)</span>
+              <span>Berat (kg)</span>
               <span className="text-padat text-teks-samar">(opsional)</span>
             </label>
             <input
@@ -561,7 +568,7 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
 
           <div className="bidang flex flex-col">
             <label htmlFor="b-tb-lahir">
-              <span>Panjang lahir (cm)</span>
+              <span>Panjang (cm)</span>
               <span className="text-padat text-teks-samar">(opsional)</span>
             </label>
             <input
@@ -767,7 +774,7 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
 
                 <div className="bidang">
                   <label htmlFor="s-bb-lahir">
-                    <span>Berat lahir (kg)</span>
+                    <span>Berat (kg)</span>
                     <span className="text-padat text-teks-samar">(opsional)</span>
                   </label>
                   <input
@@ -783,7 +790,7 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
 
                 <div className="bidang">
                   <label htmlFor="s-tb-lahir">
-                    <span>Panjang lahir (cm)</span>
+                    <span>Panjang (cm)</span>
                     <span className="text-padat text-teks-samar">(opsional)</span>
                   </label>
                   <input
@@ -1284,6 +1291,8 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
           </div>
         )}
       </div>
+        </>
+      )}
 
       <div className="kartu">
         <div className="kepala-akun mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-garis pb-4">
@@ -1351,7 +1360,9 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
             teks={
               cari.trim() || filterPosyanduId
                 ? 'Ubah pilihan Posyandu atau hapus kata pencarian.'
-                : 'Tambahkan balita lewat formulir atau impor Excel/CSV di atas.'
+                : admin
+                  ? 'Tambahkan balita lewat formulir atau impor Excel/CSV di atas.'
+                  : 'Belum ada balita yang tercatat di sistem.'
             }
             aksi={
               cari.trim() || filterPosyanduId ? (
@@ -1425,25 +1436,30 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
                         <div className="inline-flex flex-nowrap items-center justify-end gap-1.5 max-kartu:mt-2 max-kartu:flex max-kartu:flex-wrap max-kartu:justify-start">
                           <button
                             type="button"
-                            className="sekunder"
+                            className={admin ? 'sekunder' : undefined}
                             onClick={() => saatRiwayat?.(b)}
                           >
-                            Riwayat
+                            {!admin && <Ikon nama="grafik" ukuran={16} />}
+                            {admin ? 'Riwayat' : 'Perkembangan & PDF'}
                           </button>
-                          <button
-                            type="button"
-                            className="sekunder"
-                            onClick={() => bukaSunting(b)}
-                          >
-                            Sunting
-                          </button>
-                          <button
-                            type="button"
-                            className="bahaya"
-                            onClick={() => setKonfirm(b)}
-                          >
-                            Hapus
-                          </button>
+                          {admin && (
+                            <>
+                              <button
+                                type="button"
+                                className="sekunder"
+                                onClick={() => bukaSunting(b)}
+                              >
+                                Sunting
+                              </button>
+                              <button
+                                type="button"
+                                className="bahaya"
+                                onClick={() => setKonfirm(b)}
+                              >
+                                Hapus
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>

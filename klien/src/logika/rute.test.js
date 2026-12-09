@@ -48,9 +48,12 @@ describe('layarDari', () => {
       nama: 'riwayat',
       balita: { id },
     })
-    // Admin desa juga boleh; nakes tidak.
+    // Admin desa dan nakes juga boleh membuka riwayat perkembangan balita.
     expect(layarDari(`/app/riwayat/${id}`, 'admin_desa', BAWAAN_ADMIN).nama).toBe('riwayat')
-    expect(layarDari(`/app/riwayat/${id}`, 'nakes', BAWAAN_NAKES)).toBe(BAWAAN_NAKES)
+    expect(layarDari(`/app/riwayat/${id}`, 'nakes', BAWAAN_NAKES)).toEqual({
+      nama: 'riwayat',
+      balita: { id },
+    })
     // Tanpa id, kembali ke bawaan.
     expect(layarDari('/app/riwayat', 'kader', BAWAAN_KADER).nama).toBe('riwayat')
   })
@@ -78,10 +81,12 @@ describe('bolehDibuka', () => {
     expect(bolehDibuka('pengguna', 'kader')).toBe(false)
   })
 
-  it('nakes hanya validasi dan jadwal', () => {
+  it('nakes boleh validasi, balita, riwayat, dan jadwal', () => {
     expect(bolehDibuka('validasi', 'nakes')).toBe(true)
+    expect(bolehDibuka('balita', 'nakes')).toBe(true)
+    expect(bolehDibuka('riwayat', 'nakes')).toBe(true)
     expect(bolehDibuka('konten', 'nakes')).toBe(true)
-    expect(bolehDibuka('balita', 'nakes')).toBe(false)
+    expect(bolehDibuka('laporan', 'nakes')).toBe(false)
     expect(bolehDibuka('log', 'nakes')).toBe(false)
   })
 

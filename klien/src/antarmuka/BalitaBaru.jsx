@@ -220,7 +220,7 @@ export default function BalitaBaru({ sesi, setelahSimpan, kembali }) {
               </div>
 
               <div className="bidang">
-                <label htmlFor="bb-lahir">Berat lahir (kg)</label>
+                <label htmlFor="bb-lahir">Berat (kg)</label>
                 <input
                   id="bb-lahir"
                   name="berat_lahir_kg"
@@ -233,7 +233,7 @@ export default function BalitaBaru({ sesi, setelahSimpan, kembali }) {
               </div>
 
               <div className="bidang">
-                <label htmlFor="tb-lahir">Panjang lahir (cm)</label>
+                <label htmlFor="tb-lahir">Panjang (cm)</label>
                 <input
                   id="tb-lahir"
                   name="panjang_lahir_cm"
