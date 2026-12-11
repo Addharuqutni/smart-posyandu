@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { labelUkur, kelasUkur, LABEL, RENTANG, periksaRentang } from '../logika/rentang.js'
 import { rapikanDesimal } from '../logika/angka'
 import { usiaBulan, tanggalHariIni, sekarangIso } from '../logika/waktu.js'
-import { inisial } from '../logika/nama.js'
+import { inisial, namaBesar } from '../logika/nama.js'
 import { daftarTahunKunjungan } from '../logika/rekap-tahunan.js'
 import Ikon from './Ikon.jsx'
 import Bantuan from './Bantuan.jsx'
@@ -66,10 +66,10 @@ function tanggalLengkap(iso) {
 
 export function teksWali(wali, namaIbuKandung) {
   if (wali.length) {
-    return wali.map((w) => `${w.nama_lengkap} (${w.hubungan.replaceAll('_', ' ')})`).join(', ')
+    return wali.map((w) => `${namaBesar(w.nama_lengkap)} (${w.hubungan.replaceAll('_', ' ')})`).join(', ')
   }
   // Baris lama dari admin hanya punya kolom ibu kandung, tanpa relasi wali.
-  return namaIbuKandung ? `${namaIbuKandung} (ibu kandung)` : 'Wali belum tercatat'
+  return namaIbuKandung ? `${namaBesar(namaIbuKandung)} (ibu kandung)` : 'Wali belum tercatat'
 }
 
 /**
@@ -530,7 +530,7 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
             </span>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="m-0 text-judul leading-tight font-bold tracking-[-0.015em] text-biru-950">{balita.nama_lengkap}</h1>
+                <h1 className="m-0 text-judul leading-tight font-bold tracking-[-0.015em] text-biru-950">{namaBesar(balita.nama_lengkap)}</h1>
                 <span
                   className={`inline-flex items-center rounded-mikro border px-2 py-0.5 text-2xs leading-tight font-semibold ${balita.jenis_kelamin === 'laki-laki' ? 'border-aksen-biru-ink bg-aksen-biru-tint text-aksen-biru-ink' : 'border-aksen-rose-ink bg-aksen-rose-tint text-aksen-rose-ink'}`}
                 >
@@ -887,7 +887,7 @@ export default function Riwayat({ sesi, balita: awal, versiData = 0, kembali, se
       {suntingKunjungan && (
         <Modal
           judul="Edit Catatan Kunjungan"
-          subjudul={`${balita.nama_lengkap} · ${tanggalPendek(suntingKunjungan.tanggal_kunjungan)}`}
+          subjudul={`${namaBesar(balita.nama_lengkap)} · ${tanggalPendek(suntingKunjungan.tanggal_kunjungan)}`}
           onTutup={() => {
             if (!menyimpanKunjungan) setSuntingKunjungan(null)
           }}

@@ -3,7 +3,7 @@ import { db } from '../penyimpanan/db.js'
 import { daftarPosyandu } from '../jaringan/api.js'
 import { labelStatus, kelasStatus } from '../logika/rentang.js'
 import { usiaBulan, tanggalHariIni } from '../logika/waktu.js'
-import { inisial } from '../logika/nama.js'
+import { cocokCariNama, inisial, namaBesar } from '../logika/nama.js'
 import { kunjunganTerbaruPerBalita, idDiukurBulanIni, rentangBulan } from '../logika/terakhir.js'
 import Ikon from './Ikon.jsx'
 import { BarisPetak, Kosong, KotakCari, KendaliHalaman, Petak, UKURAN_HALAMAN, Layar } from './Bersama.jsx'
@@ -49,7 +49,7 @@ export default function Beranda({
       try {
         const semua = await db.balita.filter((b) => !b.dihapus_pada && b.aktif !== false).toArray()
         if (!hidup) return
-        semua.sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap))
+        semua.sort((a, b) => namaBesar(a.nama_lengkap).localeCompare(namaBesar(b.nama_lengkap), 'id'))
         setBalita(semua)
 
         // Yang dibaca hanya daftar balita (3.001 baris) dan satu bulan kunjungan.
@@ -115,10 +115,9 @@ export default function Beranda({
   )
 
   const tersaring = useMemo(() => {
-    const kunci = cari.trim().toLowerCase()
     return balita.filter((b) => {
       if (filterPosyanduId && b.posyandu_id !== filterPosyanduId) return false
-      if (kunci && !b.nama_lengkap.toLowerCase().includes(kunci)) return false
+      if (!cocokCariNama(b.nama_lengkap, cari)) return false
       return true
     })
   }, [balita, cari, filterPosyanduId])
@@ -335,7 +334,7 @@ export default function Beranda({
                   {inisial(b.nama_lengkap)}
                 </span>
                 <div className="grid min-w-0 flex-1 gap-1 max-sempit:basis-[calc(100%_-_60px)]">
-                  <span className="text-dasar leading-tight font-bold text-teks">{b.nama_lengkap}</span>
+                  <span className="text-dasar leading-tight font-bold text-teks">{namaBesar(b.nama_lengkap)}</span>
                   <span className="flex flex-wrap items-center gap-1.5 text-padat text-teks-redup">
                     {namaPosyanduPeta[b.posyandu_id] && (
                       <>

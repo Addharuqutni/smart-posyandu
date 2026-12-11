@@ -1,6 +1,7 @@
 import { db } from './db.js'
 import { idBaru, sekarangIso, tanggalHariIni, usiaDiterima } from '../logika/waktu.js'
 import { enkripsiNik } from '../logika/nik.js'
+import { namaBesar } from '../logika/nama.js'
 
 /**
  * Tambah balita + wali, luring (F-03).
@@ -41,10 +42,10 @@ export async function simpanBalita({
   const balita = {
     id: balitaId,
     posyandu_id: posyanduId,
-    nama_lengkap: nama_lengkap.trim(),
+    nama_lengkap: namaBesar(nama_lengkap),
     jenis_kelamin,
     tanggal_lahir,
-    nama_ibu_kandung: wali.hubungan === 'ibu_kandung' ? wali.nama_lengkap.trim() : null,
+    nama_ibu_kandung: wali.hubungan === 'ibu_kandung' ? namaBesar(wali.nama_lengkap) : null,
     berat_lahir_kg: berat_lahir_kg === '' || berat_lahir_kg == null ? null : Number(berat_lahir_kg),
     panjang_lahir_cm: panjang_lahir_cm === '' || panjang_lahir_cm == null ? null : Number(panjang_lahir_cm),
     aktif: true,
@@ -57,7 +58,7 @@ export async function simpanBalita({
   }
   const orangTua = {
     id: orangTuaId,
-    nama_lengkap: wali.nama_lengkap.trim(),
+    nama_lengkap: namaBesar(wali.nama_lengkap),
     nomor_kontak: wali.nomor_kontak?.trim() || null,
     alamat: wali.alamat?.trim() || null,
     rt_rw: wali.rt_rw?.trim() || null,

@@ -195,6 +195,13 @@ router.post('/sinkron', butuhLogin, async (minta, balas) => {
     // NIK selalu tersimpan terenkripsi. Wajib 16 digit hanya untuk balita
     // (membedakan nama kembar); NIK wali opsional.
     if (namaTabel === 'balita' || namaTabel === 'orang_tua') {
+      // Input bebas huruf kecil/besar, disimpan seragam HURUF BESAR.
+      if (typeof muatan.nama_lengkap === 'string' && muatan.nama_lengkap.trim()) {
+        muatan = { ...muatan, nama_lengkap: muatan.nama_lengkap.trim().replace(/\s+/g, ' ').toUpperCase() }
+      }
+      if (namaTabel === 'balita' && typeof muatan.nama_ibu_kandung === 'string' && muatan.nama_ibu_kandung.trim()) {
+        muatan = { ...muatan, nama_ibu_kandung: muatan.nama_ibu_kandung.trim().replace(/\s+/g, ' ').toUpperCase() }
+      }
       const nikMasuk = muatan.nik
       if (!tersimpan && namaTabel === 'balita' && !/^\d{16}$/.test(String(nikMasuk ?? ''))) {
         ditolak.push({ id_baris: idBaris, alasan: 'nik_wajib_16_digit' })

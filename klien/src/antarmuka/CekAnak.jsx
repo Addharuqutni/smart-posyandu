@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { cariBalitaWali, keluarWali, riwayatWali } from '../jaringan/api.js'
 import { kelasStatus, kelasUkur, labelStatus, labelUkur } from '../logika/rentang.js'
-import { inisial } from '../logika/nama.js'
+import { inisial, namaBesar } from '../logika/nama.js'
 import { usiaRingkas } from '../logika/waktu.js'
 import { daftarTahunKunjungan, ringkasTahunan, saringKunjunganTahun } from '../logika/rekap-tahunan.js'
 import { BarisPetak, Petak } from './Bersama.jsx'
@@ -48,8 +48,8 @@ function jumlahHariBulan(bulan, tahun) {
 /** Nama wali terdaftar; mundur ke nama ibu kandung bila relasi belum ada. */
 function waliTeks(balita) {
   const daftar = Array.isArray(balita.wali) ? balita.wali : []
-  const nama = daftar.map((w) => `${w.nama_lengkap} (${String(w.hubungan).replaceAll('_', ' ')})`)
-  if (!nama.length && balita.nama_ibu_kandung) nama.push(`${balita.nama_ibu_kandung} (ibu kandung)`)
+  const nama = daftar.map((w) => `${namaBesar(w.nama_lengkap)} (${String(w.hubungan).replaceAll('_', ' ')})`)
+  if (!nama.length && balita.nama_ibu_kandung) nama.push(`${namaBesar(balita.nama_ibu_kandung)} (ibu kandung)`)
   return nama.length ? nama.join(', ') : null
 }
 
@@ -650,7 +650,7 @@ export default function CekAnak({ kePublik }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="m-0 text-subjudul font-extrabold leading-tight text-teks">
-                      {data.balita.nama_lengkap}
+                      {namaBesar(data.balita.nama_lengkap)}
                     </h2>
                     <span className="inline-flex items-center rounded-mikro border border-garis bg-latar px-2 py-0.5 text-2xs font-semibold text-teks-redup">
                       {data.balita.jenis_kelamin === 'laki-laki' ? 'Laki-laki' : 'Perempuan'}

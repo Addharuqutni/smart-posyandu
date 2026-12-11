@@ -81,7 +81,8 @@ function pilihKandidat(kandidat, nik) {
 }
 
 router.post('/wali/cari', async (minta, balas) => {
-  const teks = typeof minta.body?.kunci === 'string' ? minta.body.kunci.trim() : ''
+  const teks = typeof minta.body?.kunci === 'string'
+    ? minta.body.kunci.trim().replace(/\s+/g, ' ') : ''
   const tanggalLahir = typeof minta.body?.tanggal_lahir === 'string'
     ? minta.body.tanggal_lahir.trim() : ''
   // Format saja tidak cukup: `2020-02-30` lolos regex lalu ditolak PostgreSQL

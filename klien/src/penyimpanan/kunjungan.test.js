@@ -154,7 +154,7 @@ describe('balita baru', () => {
     })
 
     const balita = await db.balita.get(id)
-    expect(balita.nama_lengkap).toBe('Budi')
+    expect(balita.nama_lengkap).toBe('BUDI')
     expect(balita.nik).toBeUndefined()
 
     const antrean = await db.antrean_sinkron.toArray()
@@ -167,15 +167,15 @@ describe('balita baru', () => {
       'balita_orang_tua',
       'orang_tua',
     ])
-    expect(await waliBalita(id)).toMatchObject([{ nama_lengkap: 'Siti', hubungan: 'ibu_kandung' }])
+    expect(await waliBalita(id)).toMatchObject([{ nama_lengkap: 'SITI', hubungan: 'ibu_kandung' }])
   })
 
-  it('baris lama tanpa relasi wali tetap menampilkan nama ibu kandung', async () => {
+  it('baris lama tanpa relasi wali tetap menampilkan nama ibu kandung dalam huruf besar', async () => {
     await db.balita.put({ ...BALITA, id: 'b-lama', nama_ibu_kandung: 'Siti' })
     const lama = await db.balita.get('b-lama')
     expect(await waliBalita(lama.id)).toEqual([])
-    expect(teksWali([], lama.nama_ibu_kandung)).toBe('Siti (ibu kandung)')
-    expect(teksWali([{ nama_lengkap: 'Siti', hubungan: 'ibu_kandung' }], lama.nama_ibu_kandung)).toBe('Siti (ibu kandung)')
+    expect(teksWali([], lama.nama_ibu_kandung)).toBe('SITI (ibu kandung)')
+    expect(teksWali([{ nama_lengkap: 'Siti', hubungan: 'ibu_kandung' }], lama.nama_ibu_kandung)).toBe('SITI (ibu kandung)')
     expect(teksWali([], null)).toBe('Wali belum tercatat')
   })
 })

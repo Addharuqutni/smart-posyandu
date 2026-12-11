@@ -11,6 +11,7 @@ import {
 } from '../jaringan/api.js'
 import { batasTanggalLahir, tanggalHariIni, rincianUsia, usiaDiterima } from '../logika/waktu.js'
 import { labelStatus } from '../logika/rentang.js'
+import { namaBesar } from '../logika/nama.js'
 import Ikon from './Ikon.jsx'
 import { Modal, Kosong, KotakCari, KendaliHalaman, UKURAN_HALAMAN, Layar } from './Bersama.jsx'
 const KOSONG = {
@@ -309,7 +310,7 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
       // Jangan kirim `nik` kosong bila rekam lama memang belum punya NIK.
       if (!nikKosongLama) muatan.nik = nikBaru
       await ubahBalita(sunting.id, muatan)
-      setPesan(`Data ${sunting.nama_lengkap} diperbarui.`)
+      setPesan(`Data ${namaBesar(sunting.nama_lengkap)} diperbarui.`)
       const targetPos = filterPosyanduId ? sunting.posyandu_id : ''
       if (filterPosyanduId && filterPosyanduId !== sunting.posyandu_id) {
         setFilterPosyanduId(sunting.posyandu_id)
@@ -329,7 +330,7 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
     setPesan(null)
     try {
       await ubahBalita(balita.id, { aktif: false })
-      setPesan(`${balita.nama_lengkap} dinonaktifkan.`)
+      setPesan(`${namaBesar(balita.nama_lengkap)} dinonaktifkan.`)
       setKonfirm(null)
       await muat()
     } catch (salah) {
@@ -342,7 +343,7 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
     setPesan(null)
     try {
       await hapusBalita(balita.id)
-      setPesan(`${balita.nama_lengkap} dihapus.`)
+      setPesan(`${namaBesar(balita.nama_lengkap)} dihapus.`)
       setKonfirm(null)
       await muat()
     } catch (salah) {
@@ -699,7 +700,7 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
       {sunting && (
         <Modal
           judul="Sunting Data Balita"
-          subjudul={sunting.nama_lengkap}
+          subjudul={namaBesar(sunting.nama_lengkap)}
           onTutup={() => setSunting(null)}
         >
           <form onSubmit={simpanSunting} className="flex flex-col gap-5 overflow-y-auto p-4">
@@ -951,10 +952,10 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
       {/* Konfirmasi hapus. Sebelumnya disisipkan di dalam sel tabel sehingga
           baris membengkak dan kolom aksi melebar. */}
       {konfirm && (
-        <Modal judul="Hapus balita?" subjudul={konfirm.nama_lengkap} onTutup={() => setKonfirm(null)}>
+        <Modal judul="Hapus balita?" subjudul={namaBesar(konfirm.nama_lengkap)} onTutup={() => setKonfirm(null)}>
           <div className="flex flex-col gap-4 p-4">
             <p className="m-0 text-isi leading-relaxed text-teks-redup">
-              <strong>{konfirm.nama_lengkap}</strong> tidak akan tampil lagi di daftar balita. Data
+              <strong>{namaBesar(konfirm.nama_lengkap)}</strong> tidak akan tampil lagi di daftar balita. Data
               tetap tersimpan sebagai arsip di server.
             </p>
             <div className="flex items-center justify-end gap-2 border-t border-garis bg-biru-50 p-4 max-dialog:flex-col-reverse max-dialog:gap-2 max-dialog:[&>button]:w-full">
@@ -1226,7 +1227,7 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
                     <tbody>
                       {pratinjauImpor.contoh.map((c, idx) => (
                         <tr key={idx}>
-                          <td data-label="Nama"><strong>{c.nama}</strong></td>
+                          <td data-label="Nama"><strong>{namaBesar(c.nama)}</strong></td>
                           <td data-label="JK">{c.jk}</td>
                           <td data-label="Tgl Lahir" className="tabular-nums">{c.tanggal_lahir}</td>
                           <td data-label="Posyandu">{c.posyandu}</td>
@@ -1400,9 +1401,9 @@ export default function KelolaBalita({ sesi, saatRiwayat }) {
                     <tr key={b.id}>
                       <td data-label="Nama">
                         <div className="flex min-w-0 flex-col gap-1">
-                          <strong>{b.nama_lengkap}</strong>
+                          <strong>{namaBesar(b.nama_lengkap)}</strong>
                           {b.wali?.[0]?.nama_lengkap && (
-                            <span className="text-padat text-teks-samar">Wali: {b.wali[0].nama_lengkap} ({b.wali[0].hubungan.replaceAll('_', ' ')})</span>
+                            <span className="text-padat text-teks-samar">Wali: {namaBesar(b.wali[0].nama_lengkap)} ({b.wali[0].hubungan.replaceAll('_', ' ')})</span>
                           )}
                         </div>
                       </td>

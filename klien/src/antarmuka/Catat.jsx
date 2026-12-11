@@ -3,6 +3,7 @@ import { db } from '../penyimpanan/db.js'
 import { simpanKunjungan, hapusKunjungan, kunjunganPadaTanggal } from '../penyimpanan/kunjungan.js'
 import { usiaBulan, tanggalHariIni } from '../logika/waktu.js'
 import { LABEL, RENTANG, periksaRentang } from '../logika/rentang.js'
+import { namaBesar } from '../logika/nama.js'
 import { rapikanDesimal } from '../logika/angka'
 import Ikon from './Ikon.jsx'
 import { Layar, Modal } from './Bersama.jsx'
@@ -89,7 +90,7 @@ export default function Catat({ sesi, balitaAwal, setelahSimpan, kembali }) {
     db.balita
       .filter((b) => !b.dihapus_pada && b.aktif !== false)
       .toArray()
-      .then((b) => b.sort((x, y) => x.nama_lengkap.localeCompare(y.nama_lengkap)))
+      .then((b) => b.sort((x, y) => namaBesar(x.nama_lengkap).localeCompare(namaBesar(y.nama_lengkap), 'id')))
       .then(setDaftar)
   }, [balitaAwal])
 
@@ -287,7 +288,7 @@ export default function Catat({ sesi, balitaAwal, setelahSimpan, kembali }) {
         <div className="mb-3 flex items-start gap-2 rounded-kecil border px-3 py-3 text-isi font-semibold leading-snug border-kuning-100 bg-kuning-100 text-kuning-800" role="status">
           <Ikon nama="peringatan" ukuran={19} />
           <span>
-            {balita?.nama_lengkap} sudah tercatat berkunjung pada{' '}
+            {namaBesar(balita?.nama_lengkap)} sudah tercatat berkunjung pada{' '}
             {new Date(`${isi.tanggal}T00:00:00`).toLocaleDateString('id-ID', {
               day: 'numeric', month: 'long', year: 'numeric',
             })}
@@ -299,12 +300,12 @@ export default function Catat({ sesi, balitaAwal, setelahSimpan, kembali }) {
       {tanyaGanda && (
         <Modal
           judul="Kunjungan ganda di hari yang sama?"
-          subjudul={balita?.nama_lengkap}
+          subjudul={namaBesar(balita?.nama_lengkap)}
           onTutup={() => setTanyaGanda(false)}
         >
           <div className="flex flex-col gap-4 p-4">
             <p className="m-0 text-isi leading-relaxed text-teks-redup">
-              <strong>{balita?.nama_lengkap}</strong> sudah punya catatan kunjungan pada tanggal
+              <strong>{namaBesar(balita?.nama_lengkap)}</strong> sudah punya catatan kunjungan pada tanggal
               ini. Server hanya menerima satu kunjungan per balita per hari, jadi catatan kedua
               akan ditolak saat sinkron dan tertahan di perangkat.
             </p>
@@ -343,7 +344,7 @@ export default function Catat({ sesi, balitaAwal, setelahSimpan, kembali }) {
                   <Ikon nama="anak" ukuran={20} />
                 </span>
                 <div>
-                  <strong>{balita?.nama_lengkap}</strong>
+                  <strong>{namaBesar(balita?.nama_lengkap)}</strong>
                   <div className="text-isi text-teks-redup">
                     {usia !== null && usia >= 0 ? `${usia} bulan` : 'Usia belum bisa dihitung'} ·{' '}
                     {gender}
@@ -360,7 +361,7 @@ export default function Catat({ sesi, balitaAwal, setelahSimpan, kembali }) {
                 <option value="">(Pilih Balita)</option>
                 {daftar.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.nama_lengkap}
+                    {namaBesar(b.nama_lengkap)}
                   </option>
                 ))}
               </select>

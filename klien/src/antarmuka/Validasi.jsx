@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { daftarPosyandu, daftarValidasi, tindakLanjut, validasiKunjungan, validasiSemua } from '../jaringan/api.js'
 import { labelStatus, kelasStatus } from '../logika/rentang.js'
+import { namaBesar } from '../logika/nama.js'
 import Ikon from './Ikon.jsx'
 import { Kosong, KotakCari, Modal, Layar } from './Bersama.jsx'
 import { idBaru } from '../logika/waktu.js'
@@ -247,7 +248,7 @@ export default function Validasi({ sesi }) {
         <article key={k.id} className="kartu">
           <div className="kartu-judul items-start [&_h2]:text-tombol">
             <div>
-              <h2>{k.nama_balita}</h2>
+              <h2>{namaBesar(k.nama_balita)}</h2>
               <div className="text-isi text-teks-redup">
                 {k.tanggal_kunjungan} · {k.usia_bulan} bulan ·{' '}
                 {k.status_kehadiran === 'tidak_hadir' ? 'Tidak hadir' : 'Hadir'}
@@ -257,7 +258,7 @@ export default function Validasi({ sesi }) {
               type="button"
               onClick={() => validasi(k.id)}
               disabled={sedang === k.id}
-              aria-label={`Validasi pengukuran ${k.nama_balita}`}
+              aria-label={`Validasi pengukuran ${namaBesar(k.nama_balita)}`}
             >
               <Ikon nama="cek" ukuran={18} />
               {sedang === k.id ? 'Menyimpan…' : 'Validasi'}

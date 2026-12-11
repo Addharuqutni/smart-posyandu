@@ -7,6 +7,7 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { labelStatus, labelUkur } from './rentang.js'
+import { namaBesar } from './nama.js'
 import { usiaRingkas } from './waktu.js'
 import {
   namaBerkasPdf,
@@ -64,9 +65,9 @@ function teksYaTidak(nilai) {
 
 function formatWaliRingkas(wali = [], ibuKandung = null) {
   if (Array.isArray(wali) && wali.length > 0) {
-    return wali.map((w) => `${w.nama_lengkap} (${String(w.hubungan || 'wali').replaceAll('_', ' ')})`).join(', ')
+    return wali.map((w) => `${namaBesar(w.nama_lengkap)} (${String(w.hubungan || 'wali').replaceAll('_', ' ')})`).join(', ')
   }
-  return ibuKandung ? `${ibuKandung} (ibu kandung)` : '-'
+  return ibuKandung ? `${namaBesar(ibuKandung)} (ibu kandung)` : '-'
 }
 
 let cacheLogo = undefined
@@ -272,7 +273,7 @@ export async function unduhPdfRekapTahunan({
   const waliUtama = Array.isArray(wali) ? wali[0] : null
   const teksWali = formatWaliRingkas(wali, ibuKandung ?? balita?.nama_ibu_kandung)
   const infoKiri = [
-    ['Nama Anak', balita?.nama_lengkap || '-'],
+    ['Nama Anak', namaBesar(balita?.nama_lengkap) || '-'],
     ['Jenis Kelamin', balita?.jenis_kelamin === 'laki-laki' ? 'Laki-laki' : 'Perempuan'],
     ['Tanggal Lahir', tanggalLengkap(balita?.tanggal_lahir)],
     ['Usia Saat Ini', usiaRingkas(balita?.tanggal_lahir) || '-'],

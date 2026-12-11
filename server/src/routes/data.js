@@ -99,7 +99,7 @@ router.get('/balita', butuhLogin, async (minta, balas) => {
   const { q, aktif = 'true', posyandu_id: posyanduId } = minta.query || {}
   const batas = Math.min(Math.max(Number(minta.query?.batas) || 200, 1), 500)
   const offset = Math.max(0, Math.floor(Number(minta.query?.offset) || 0))
-  const qBersih = String(q ?? '').trim().slice(0, 80)
+  const qBersih = String(q ?? '').trim().replace(/\s+/g, ' ').slice(0, 80)
   const nilai = []
   let syarat = 'dihapus_pada IS NULL'
   if (aktif === 'true') syarat += ' AND aktif = TRUE'
@@ -127,7 +127,7 @@ router.get('/balita', butuhLogin, async (minta, balas) => {
     satu(`SELECT COUNT(*)::int AS n FROM balita WHERE ${syarat}`, nilai),
     banyak(
       `SELECT * FROM balita WHERE ${syarat}
-       ORDER BY nama_lengkap LIMIT $${nilai.length + 1} OFFSET $${nilai.length + 2}`,
+       ORDER BY UPPER(nama_lengkap), id LIMIT $${nilai.length + 1} OFFSET $${nilai.length + 2}`,
       [...nilai, batas, offset],
     ),
   ])
@@ -179,7 +179,7 @@ const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/
 
 function teksNama(nilai) {
   if (typeof nilai !== 'string') return null
-  const bersih = nilai.trim()
+  const bersih = nilai.trim().replace(/\s+/g, ' ').toUpperCase()
   return bersih.length >= 1 && bersih.length <= 120 ? bersih : null
 }
 
@@ -618,7 +618,7 @@ router.patch('/kunjungan/:id', Admin, async (minta, balas, lanjut) => {
 router.get('/validasi', butuhPeran('nakes', 'admin_desa'), async (minta, balas) => {
   const batas = Math.min(Number(minta.query.batas) || 50, 500)
   const offset = Math.max(0, Number(minta.query.offset) || 0)
-  const q = String(minta.query.q ?? '').trim()
+  const q = String(minta.query.q ?? '').trim().replace(/\s+/g, ' ')
   const posyanduId = String(minta.query.posyandu_id ?? '').trim()
   const where = [
     'k.dihapus_pada IS NULL',
@@ -785,7 +785,7 @@ router.post('/validasi/semua', butuhPeran('nakes', 'admin_desa'), async (minta, 
   // Batas acuan yang memang terisi; 61-84 bulan sengaja tidak dicari mediannya.
   const batasAcuan = tandai(ACUAN_MAKS_BULAN)
   let cari = ''
-  const q = String(minta.body?.q ?? '').trim()
+  const q = String(minta.body?.q ?? '').trim().replace(/\s+/g, ' ')
   if (q) cari = `AND b.nama_lengkap ILIKE ${tandai(`%${q}%`)}`
   // Tombol ini menjanjikan "yang sedang ditampilkan filter", dan daftar
   // validasi memang disaring per Posyandu; tanpa ini seluruh desa tervalidasi.
